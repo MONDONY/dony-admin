@@ -515,8 +515,9 @@ function requestSave(key: string) {
       title: opening ? 'Autoriser les numéros dans le chat' : 'Bloquer les numéros dans le chat',
       message: opening
         ? 'Les utilisateurs pourront s’échanger leur numéro de téléphone dans les messages. '
-          + 'Les e-mails, liens et messageries externes restent bloqués, ainsi que les coordonnées '
-          + 'bancaires. Effet immédiat, sans mise à jour de l’application ; un échange hors Yadony '
+          + 'Les e-mails, liens et messageries externes restent bloqués, ainsi que les cartes et '
+          + 'coordonnées bancaires. Effet immédiat pour les versions récentes de l’application (les '
+          + 'anciennes continuent de refuser les numéros). Un échange de numéros hors Yadony '
           + 'n’est plus empêché.'
         : 'Les messages contenant un numéro de téléphone seront de nouveau refusés. '
           + 'Les messages déjà envoyés ne sont pas modifiés. Effet immédiat.',

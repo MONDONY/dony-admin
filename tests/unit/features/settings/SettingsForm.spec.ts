@@ -457,6 +457,7 @@ describe('SettingsForm', () => {
     expect(w.find('[data-test="confirmation-input"]').exists()).toBe(false)
     expect(w.text()).toContain('Autoriser les numéros dans le chat')
     expect(w.text()).toMatch(/e-mails, liens et messageries externes restent bloqués/)
+    expect(w.text()).toMatch(/anciennes continuent de refuser les numéros/)
 
     await w.find('[data-test="confirm"]').trigger('click')
     expect(w.emitted('update')![0]).toEqual(['chat_phone_sharing_enabled', 'true'])
