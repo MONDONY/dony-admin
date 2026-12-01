@@ -5,11 +5,11 @@ import GuaranteeFundForm from './GuaranteeFundForm.vue'
 import SplitResolutionForm from './SplitResolutionForm.vue'
 import { decisionEffect, decisionSummary } from './noShowLabels'
 import {
-  hasOwnForm, INCIDENT_ACTION_HELP, INCIDENT_ACTION_LABELS, INCIDENT_QUICK_NOTES, incidentActionsFor, incidentNoteError,
-  isNoShowAction, noShowDecisionOf, NOTE_MAX, disputeResolutionLabel, type Incident, type IncidentAction,
+  hasOwnForm, INCIDENT_ACTION_HELP, INCIDENT_ACTION_LABELS, INCIDENT_QUICK_NOTES, incidentActionsFor, incidentNoteError, incidentNoteMax,
+  isNoShowAction, isParcelAction, noShowDecisionOf, parcelDecisionOf, disputeResolutionLabel, type Incident, type IncidentAction,
 } from '@/features/incidents/lib/incidentWorkbench'
-import { NOSHOW_REASON_MAX } from '@/features/incidents/types/index'
-import type { AdminDisputeDetail, AdminDisputeSplitOptions, DisputeResolution, NoShowDecision } from '@/features/incidents/types/index'
+import { availableParcelDecisions, canDecide, missingPermissionHint, PARCEL_DECISIONS } from '@/features/incidents/lib/parcelDecision'
+import type { AdminDisputeDetail, AdminDisputeSplitOptions, DisputeResolution, NoShowDecision, ParcelDecision } from '@/features/incidents/types/index'
 import { useAuthStore } from '@/stores/auth'
 
 const props = withDefaults(defineProps<{
@@ -30,6 +30,7 @@ const emit = defineEmits<{
   guarantee: [amountCents: number, beneficiaryUserId: string, reason: string]
   'decide-noshow': [decision: NoShowDecision, reason: string]
   'retry-split': []
+  'parcel-decision': [decision: ParcelDecision, note: string]
 }>()
 
 const auth = useAuthStore()
@@ -40,28 +41,50 @@ const canResolve = computed(() => auth.can('DISPUTE_RESOLVE'))
 /** Partager déplace de l'argent dans les deux sens : mêmes droits que la libération et le remboursement. */
 const canSplit = computed(() => auth.can('PAYMENT_RELEASE') && auth.can('PAYMENT_REFUND'))
 const fiche = computed(() => (props.detail && props.detail.id === props.incident?.dispute?.id ? props.detail : null))
+/** Décisions sur le colis que le back accepte pour ce litige : il est seul à en décider (#809). */
+const parcelDecisions = computed(() => availableParcelDecisions(fiche.value))
 const actions = computed<IncidentAction[]>(() => {
   const i = props.incident
   if (!i) return []
-  return incidentActionsFor(i, { resolve: canResolve.value, split: canSplit.value && !!props.splitOptions })
+  return incidentActionsFor(i, { resolve: canResolve.value, split: canSplit.value && !!props.splitOptions, parcel: parcelDecisions.value })
     .filter((a) => a !== 'SPLIT' || !!props.splitOptions)
 })
-const options = computed(() => actions.value.map((value, n) => ({ value, key: n + 1, label: INCIDENT_ACTION_LABELS[value], help: INCIDENT_ACTION_HELP[value] })))
+/** Un geste sur le colis reste affiché mais grisé quand les droits de l'admin ne suffisent pas. */
+const isAllowed = (a: IncidentAction) => !isParcelAction(a) || canDecide(auth.can, parcelDecisionOf(a))
+/** Choix d'emblée : le premier geste permis, jamais « pas remis » qui annule et rembourse. */
+const defaultAction = (list: IncidentAction[]) =>
+  list.find((a) => isAllowed(a) && a !== 'PARCEL_NOT_HANDED_OVER') ?? list.find(isAllowed) ?? null
+const options = computed(() => actions.value.map((value, n) => ({
+  value, key: n + 1, label: INCIDENT_ACTION_LABELS[value], help: INCIDENT_ACTION_HELP[value],
+  parcel: isParcelAction(value),
+  disabled: !isAllowed(value),
+  hint: isParcelAction(value) && !isAllowed(value) ? missingPermissionHint(parcelDecisionOf(value)) : null,
+})))
+const hasParcelOptions = computed(() => options.value.some((o) => o.parcel))
+const parcelOptions = computed(() => options.value.filter((o) => o.parcel))
+const otherOptions = computed(() => options.value.filter((o) => !o.parcel))
+const chosenParcel = computed(() => (chosen.value && isParcelAction(chosen.value) ? PARCEL_DECISIONS[parcelDecisionOf(chosen.value)] : null))
 const row = computed(() => props.incident?.noshow ?? null)
 const legacyConfirm = computed(() => !!row.value?.legacy)
 /** Une confirmation sur l'ancien back n'envoie pas de motif : on n'en réclame pas un qui serait perdu. */
 const noteRequired = computed(() => !!chosen.value && !hasOwnForm(chosen.value) && !(legacyConfirm.value && chosen.value === 'NOSHOW_CONFIRM'))
 const noteProblem = computed(() => (chosen.value ? incidentNoteError(note.value, chosen.value, legacyConfirm.value) : null))
-const noteMax = computed(() => (chosen.value && isNoShowAction(chosen.value) ? NOSHOW_REASON_MAX : NOTE_MAX))
-const canConfirm = computed(() => !props.busy && !!chosen.value && !hasOwnForm(chosen.value) && !noteProblem.value)
+const noteMax = computed(() => (chosen.value ? incidentNoteMax(chosen.value) : 0))
+const canConfirm = computed(() => !props.busy && !!chosen.value && !hasOwnForm(chosen.value) && isAllowed(chosen.value) && !noteProblem.value)
 const consequence = computed<string[]>(() => {
   const a = chosen.value
   if (!a) return []
   if (isNoShowAction(a) && row.value) return decisionEffect(row.value, noShowDecisionOf(a))
+  if (chosenParcel.value) return [chosenParcel.value.help, ...chosenParcel.value.more]
   return [INCIDENT_ACTION_HELP[a]]
 })
-const quickNotes = computed(() => (chosen.value && isNoShowAction(chosen.value) ? INCIDENT_QUICK_NOTES.noshow : INCIDENT_QUICK_NOTES.dispute))
-const baseLabel = computed(() => (chosen.value ? INCIDENT_ACTION_LABELS[chosen.value] : ''))
+const quickNotes = computed(() => {
+  const a = chosen.value
+  if (a && isNoShowAction(a)) return INCIDENT_QUICK_NOTES.noshow
+  return a && isParcelAction(a) ? INCIDENT_QUICK_NOTES.parcel : INCIDENT_QUICK_NOTES.dispute
+})
+const baseLabel = computed(() => chosenParcel.value?.confirmLabel ?? (chosen.value ? INCIDENT_ACTION_LABELS[chosen.value] : ''))
+const confirmTone = computed(() => chosenParcel.value?.tone ?? 'primary')
 const confirmLabel = computed(() => (props.hasNext ? `${baseLabel.value} et passer au suivant` : baseLabel.value))
 
 const resolvedSummary = computed(() => {
@@ -85,24 +108,26 @@ const emptyMessage = computed(() => {
 const showForm = computed(() => !!props.incident && props.incident.todo && options.value.length > 0)
 
 // Un autre incident (ou un autre état du même) repart de zéro ; la note d'un geste ne vaut pas pour le suivant.
-watch(() => [props.incident?.key, props.incident?.todo], () => {
-  chosen.value = actions.value[0] ?? null
+// La fiche arrive après la sélection : ses décisions sur le colis deviennent alors le choix d'emblée.
+watch(() => [props.incident?.key, props.incident?.todo, fiche.value?.id], () => {
+  chosen.value = defaultAction(actions.value)
   note.value = ''
 }, { immediate: true })
 // Les gestes se calculent après le chargement de la fiche (partage, droits) : garder un choix valide.
-watch(actions, (list) => { if (chosen.value && !list.includes(chosen.value)) chosen.value = list[0] ?? null })
+watch(actions, (list) => { if (chosen.value && (!list.includes(chosen.value) || !isAllowed(chosen.value))) chosen.value = defaultAction(list) })
 
 function onConfirm() {
   const a = chosen.value
   if (!a || !canConfirm.value || !showForm.value) return
   const text = note.value.trim()
   if (a === 'NOSHOW_CONFIRM' || a === 'NOSHOW_REJECT') emit('decide-noshow', noShowDecisionOf(a), text)
+  else if (isParcelAction(a)) emit('parcel-decision', parcelDecisionOf(a), text)
   else if (a === 'RESOLVED_FOR_SENDER' || a === 'RESOLVED_FOR_TRAVELER' || a === 'DISMISSED') emit('resolve', a, text)
 }
 /** Raccourcis clavier : la page choisit le geste n° `n` (1 = premier) ou confirme. */
 function pick(n: number) {
   const option = options.value[n - 1]
-  if (option && showForm.value) chosen.value = option.value
+  if (option && !option.disabled && showForm.value) chosen.value = option.value
 }
 defineExpose({ pick, submit: onConfirm, canConfirm })
 </script>
@@ -148,18 +173,28 @@ defineExpose({ pick, submit: onConfirm, canConfirm })
       <template v-else-if="showForm">
         <fieldset class="space-y-1.5">
           <legend class="sr-only">Action</legend>
-          <label
-            v-for="o in options" :key="o.value" :data-test="`incident-action-${o.value}`"
-            :class="['flex cursor-pointer items-start gap-3 rounded-btn border px-3 py-2.5 transition-[background-color,border-color,scale] active:scale-[0.985]',
-              chosen === o.value ? 'border-primary bg-primary/5' : 'border-border hover:bg-surface-elevated']"
-          >
-            <input v-model="chosen" type="radio" name="incident-action" :value="o.value" class="sr-only">
-            <KeyHint class="mt-0.5">{{ o.key }}</KeyHint>
-            <span class="min-w-0">
-              <span class="block text-sm font-medium">{{ o.label }}</span>
-              <span class="block text-xs text-text-muted text-pretty">{{ o.help }}</span>
-            </span>
-          </label>
+          <div v-if="hasParcelOptions" data-test="parcel-decision-group" class="pb-0.5">
+            <p class="text-xs font-semibold uppercase tracking-wide text-text-muted">Décider du colis</p>
+            <p class="mt-0.5 text-xs text-text-muted text-pretty">Ce litige porte sur la remise ou la livraison du colis. Votre décision change le statut du colis.</p>
+          </div>
+          <template v-for="group in [parcelOptions, otherOptions]" :key="group === parcelOptions ? 'parcel' : 'other'">
+            <p v-if="hasParcelOptions && group === otherOptions && group.length" class="pt-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Ou trancher l’argent</p>
+            <label
+              v-for="o in group" :key="o.value" :data-test="`incident-action-${o.value}`"
+              :title="o.hint ?? undefined" :aria-disabled="o.disabled ? 'true' : undefined"
+              :class="['flex items-start gap-3 rounded-btn border px-3 py-2.5 transition-[background-color,border-color,scale]',
+                o.disabled ? 'cursor-not-allowed border-border opacity-60'
+                : ['cursor-pointer active:scale-[0.985]', chosen === o.value ? 'border-primary bg-primary/5' : 'border-border hover:bg-surface-elevated']]"
+            >
+              <input v-model="chosen" type="radio" name="incident-action" :value="o.value" :disabled="o.disabled" class="sr-only">
+              <KeyHint class="mt-0.5">{{ o.key }}</KeyHint>
+              <span class="min-w-0">
+                <span class="block text-sm font-medium">{{ o.label }}</span>
+                <span class="block text-xs text-text-muted text-pretty">{{ o.help }}</span>
+                <span v-if="o.hint" class="mt-0.5 block text-xs text-warning text-pretty">{{ o.hint }}</span>
+              </span>
+            </label>
+          </template>
         </fieldset>
 
         <SplitResolutionForm
@@ -175,7 +210,7 @@ defineExpose({ pick, submit: onConfirm, canConfirm })
 
         <div v-else-if="noteRequired">
           <label for="incident-note" class="mb-1 block text-xs font-medium">
-            Note <span class="font-normal text-text-muted">— {{ chosen && isNoShowAction(chosen) ? 'interne, jamais envoyée aux parties' : 'conservée dans l’audit' }}</span>
+            Note <span class="font-normal text-text-muted">({{ chosen && isNoShowAction(chosen) ? 'interne, jamais envoyée aux parties' : 'conservée dans l’audit' }})</span>
           </label>
           <textarea
             id="incident-note" v-model="note" data-test="incident-note" rows="3" :maxlength="noteMax"
@@ -206,8 +241,9 @@ defineExpose({ pick, submit: onConfirm, canConfirm })
         class="rounded-btn border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger text-pretty"
       >{{ error }}</p>
       <button
-        type="button" data-test="incident-confirm" :disabled="!canConfirm" :aria-busy="busy ? 'true' : 'false'"
-        class="w-full rounded-btn bg-primary px-4 py-3 text-sm font-medium text-white transition-[background-color,scale] hover:bg-primary/90 active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100"
+        type="button" data-test="incident-confirm" :disabled="!canConfirm" :aria-busy="busy ? 'true' : 'false'" :data-tone="confirmTone"
+        :class="['w-full rounded-btn px-4 py-3 text-sm font-medium text-white transition-[background-color,scale] active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100',
+          confirmTone === 'danger' ? 'bg-danger hover:bg-danger/90' : 'bg-primary hover:bg-primary/90']"
         @click="onConfirm"
       >{{ confirmLabel }} <KeyHint tone="inverse" class="ml-1">⏎</KeyHint></button>
     </div>

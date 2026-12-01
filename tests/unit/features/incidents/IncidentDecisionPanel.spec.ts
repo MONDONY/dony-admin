@@ -236,3 +236,171 @@ describe('IncidentDecisionPanel : absence', () => {
     expect((w.get('[data-test="incident-action-RESOLVED_FOR_SENDER"] input').element as HTMLInputElement).checked).toBe(true)
   })
 })
+
+describe('IncidentDecisionPanel : décision sur le colis', () => {
+  const ALL = ['HANDED_OVER', 'DELIVERED', 'NOT_HANDED_OVER'] as const
+  const declaration = disputeIncident(dispute({ type: 'HANDOVER_UNCONFIRMED' }))
+  const fiche = (over: Record<string, unknown> = {}) => disputeDetail({ type: 'HANDOVER_UNCONFIRMED', parcelDecisionAllowed: true, allowedParcelDecisions: [...ALL], ...over })
+  const mountParcel = (over: Record<string, unknown> = {}, props: Record<string, unknown> = {}) =>
+    mountPanel({ incident: declaration, detail: fiche(over), ...props })
+  const parcelKeys = (w: ReturnType<typeof mountPanel>) => actionKeys(w).filter((k) => k.startsWith('PARCEL_'))
+  const input = (w: ReturnType<typeof mountPanel>, key: string) => w.get(`[data-test="incident-action-${key}"] input`)
+  const choose = async (w: ReturnType<typeof mountPanel>, key: string) => { await input(w, key).setValue(true) }
+
+  beforeEach(() => { seedAuth('SUPER_ADMIN') })
+
+  it('les gestes viennent du back, dans son ordre, avant ceux de l’argent', () => {
+    const w = mountParcel()
+    expect(actionKeys(w)).toEqual(['PARCEL_HANDED_OVER', 'PARCEL_DELIVERED', 'PARCEL_NOT_HANDED_OVER', 'RESOLVED_FOR_SENDER', 'RESOLVED_FOR_TRAVELER', 'SPLIT', 'GUARANTEE', 'DISMISSED'])
+    expect(w.get('[data-test="parcel-decision-group"]').text()).toContain('Décider du colis')
+    expect(w.get('[data-test="parcel-decision-group"]').text()).toContain('Votre décision change le statut du colis.')
+    expect(w.get('[data-test="incident-action-PARCEL_DELIVERED"]').text()).toContain('Colis livré')
+  })
+
+  it('seulement ce que le back autorise', () => {
+    expect(parcelKeys(mountParcel({ allowedParcelDecisions: ['HANDED_OVER', 'NOT_HANDED_OVER'] }))).toEqual(['PARCEL_HANDED_OVER', 'PARCEL_NOT_HANDED_OVER'])
+    expect(parcelKeys(mountParcel({ allowedParcelDecisions: ['DELIVERED', 'NOT_HANDED_OVER'] }))).toEqual(['PARCEL_DELIVERED', 'PARCEL_NOT_HANDED_OVER'])
+  })
+
+  it('aucun geste ni section sans autorisation du back, sur un ancien back, ou litige résolu', () => {
+    for (const over of [{ parcelDecisionAllowed: false }, { parcelDecisionAllowed: undefined }, { allowedParcelDecisions: [] }, { allowedParcelDecisions: undefined }]) {
+      const w = mountParcel(over)
+      expect(parcelKeys(w)).toEqual([])
+      expect(w.find('[data-test="parcel-decision-group"]').exists()).toBe(false)
+      expect(actionKeys(w)).toContain('GUARANTEE')
+    }
+    const resolved = mountPanel({ incident: disputeIncident(dispute({ type: 'HANDOVER_UNCONFIRMED', status: 'RESOLVED' })), detail: fiche({ status: 'RESOLVED' }) })
+    expect(parcelKeys(resolved)).toEqual([])
+    expect(resolved.find('[data-test="parcel-decision-group"]').exists()).toBe(false)
+  })
+
+  it('le type du litige n’y est pour rien : seul le back décide', () => {
+    const w = mountPanel({ incident: disputeIncident(dispute({ type: 'SENDER_NO_SHOW_CONTESTED' })), detail: fiche({ type: 'SENDER_NO_SHOW_CONTESTED' }) })
+    expect(parcelKeys(w)).toEqual(['PARCEL_HANDED_OVER', 'PARCEL_DELIVERED', 'PARCEL_NOT_HANDED_OVER'])
+  })
+
+  it('la fiche arrivée après la sélection fait choisir la décision sur le colis', async () => {
+    const w = mountPanel({ incident: declaration, detail: null })
+    expect((input(w, 'RESOLVED_FOR_SENDER').element as HTMLInputElement).checked).toBe(true)
+    await w.setProps({ detail: fiche() })
+    expect((input(w, 'PARCEL_HANDED_OVER').element as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('« Colis livré » : effet expliqué, note obligatoire, puis décision émise', async () => {
+    const w = mountParcel()
+    await choose(w, 'PARCEL_DELIVERED')
+    expect(w.get('[data-test="incident-preview"]').text()).toContain('Le voyageur est payé')
+    expect(w.get('[data-test="incident-confirm"]').text()).toContain('Marquer comme livré')
+    expect(w.get('[data-test="incident-confirm"]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-test="incident-note"]').attributes('maxlength')).toBe('1000')
+    await w.get('[data-test="incident-note"]').setValue('livraison vue par le voyageur')
+    await w.get('[data-test="incident-confirm"]').trigger('click')
+    expect(w.emitted('parcel-decision')![0]).toEqual(['DELIVERED', 'livraison vue par le voyageur'])
+    expect(w.emitted('resolve')).toBeUndefined()
+  })
+
+  it('note de plus de 1000 caractères refusée', async () => {
+    const w = mountParcel()
+    await w.get('[data-test="incident-note"]').setValue('x'.repeat(1001))
+    expect(w.get('[data-test="incident-note-problem"]').text()).toContain('1000 caractères')
+    expect(w.get('[data-test="incident-confirm"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('« Pas remis » : texte définitif et bouton rouge ; remis et livré en bouton neutre', async () => {
+    const w = mountParcel()
+    expect(w.get('[data-test="incident-confirm"]').attributes('data-tone')).toBe('primary')
+    expect(w.get('[data-test="incident-confirm"]').classes()).toContain('bg-primary')
+    await choose(w, 'PARCEL_NOT_HANDED_OVER')
+    expect(w.get('[data-test="incident-preview"]').text()).toContain('remboursé intégralement')
+    expect(w.get('[data-test="incident-preview"]').text()).toContain('définitive')
+    expect(w.get('[data-test="incident-confirm"]').attributes('data-tone')).toBe('danger')
+    expect(w.get('[data-test="incident-confirm"]').classes()).toContain('bg-danger')
+    await w.get('[data-test="incident-note"]').setValue('jamais remis, voyageur joint')
+    await w.get('[data-test="incident-confirm"]').trigger('click')
+    expect(w.emitted('parcel-decision')![0]).toEqual(['NOT_HANDED_OVER', 'jamais remis, voyageur joint'])
+  })
+
+  it('jamais choisi d’emblée : « Pas remis », même seul geste sur le colis', () => {
+    const w = mountParcel({ allowedParcelDecisions: ['NOT_HANDED_OVER'] })
+    expect((input(w, 'PARCEL_NOT_HANDED_OVER').element as HTMLInputElement).checked).toBe(false)
+    expect((input(w, 'RESOLVED_FOR_SENDER').element as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('une décision en cours bloque le bouton ; le refus du back s’affiche', () => {
+    const w = mountParcel({}, { busy: true, error: 'Le trajet n’est pas encore parti.' })
+    expect(w.get('[data-test="incident-confirm"]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-test="incident-error"]').attributes('role')).toBe('alert')
+    expect(w.get('[data-test="incident-error"]').text()).toBe('Le trajet n’est pas encore parti.')
+  })
+
+  it('aucun tiret cadratin dans le panneau, quelle que soit la décision choisie', async () => {
+    const w = mountParcel()
+    for (const key of ['PARCEL_HANDED_OVER', 'PARCEL_DELIVERED', 'PARCEL_NOT_HANDED_OVER']) {
+      await choose(w, key)
+      expect(w.text()).not.toMatch(/[–—]/)
+    }
+  })
+})
+
+describe('IncidentDecisionPanel : droits sur le colis', () => {
+  const ALL = ['HANDED_OVER', 'DELIVERED', 'NOT_HANDED_OVER']
+  const incident = disputeIncident(dispute({ type: 'HANDOVER_DENIED' }))
+  const detail = disputeDetail({ type: 'HANDOVER_DENIED', parcelDecisionAllowed: true, allowedParcelDecisions: ALL as never })
+  const mountRole = (props: Record<string, unknown> = {}) => mountPanel({ incident, detail, ...props })
+  const option = (w: ReturnType<typeof mountPanel>, key: string) => w.get(`[data-test="incident-action-${key}"]`)
+  const disabled = (w: ReturnType<typeof mountPanel>, key: string) => (option(w, key).get('input').element as HTMLInputElement).disabled
+
+  it('SUPPORT : aucun geste, aucune erreur de décision', () => {
+    seedAuth('SUPPORT')
+    const w = mountRole()
+    expect(w.findAll('[data-test^="incident-action-PARCEL_"]')).toHaveLength(0)
+    expect(w.find('[data-test="incident-no-action"]').exists()).toBe(true)
+    expect(w.find('[data-test="incident-error"]').exists()).toBe(false)
+  })
+
+  it('ADMIN : remis et livré actifs, « pas remis » grisé avec la raison', async () => {
+    seedAuth('ADMIN')
+    const w = mountRole()
+    expect(disabled(w, 'PARCEL_HANDED_OVER')).toBe(false)
+    expect(disabled(w, 'PARCEL_DELIVERED')).toBe(false)
+    expect(disabled(w, 'PARCEL_NOT_HANDED_OVER')).toBe(true)
+    expect(option(w, 'PARCEL_NOT_HANDED_OVER').attributes('title')).toContain('ADMIN_MANAGE')
+    expect(option(w, 'PARCEL_NOT_HANDED_OVER').attributes('aria-disabled')).toBe('true')
+    expect(option(w, 'PARCEL_NOT_HANDED_OVER').text()).toContain('Droits insuffisants')
+    // Ni le clavier ni un clic ne le choisissent.
+    ;(w.vm as unknown as { pick: (_n: number) => void }).pick(3)
+    expect((option(w, 'PARCEL_HANDED_OVER').get('input').element as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('SUPER_ADMIN : les trois actifs', () => {
+    seedAuth('SUPER_ADMIN')
+    const w = mountRole()
+    expect(['PARCEL_HANDED_OVER', 'PARCEL_DELIVERED', 'PARCEL_NOT_HANDED_OVER'].map((k) => disabled(w, k))).toEqual([false, false, false])
+    expect(option(w, 'PARCEL_HANDED_OVER').attributes('title')).toBeUndefined()
+  })
+
+  it('ADMIN sans PAYMENT_RELEASE : remis et livré grisés ; ADMIN avec ADMIN_MANAGE : « pas remis » actif', () => {
+    seedAuth('ADMIN', { PAYMENT_RELEASE: false })
+    const revoked = mountRole()
+    expect(disabled(revoked, 'PARCEL_HANDED_OVER')).toBe(true)
+    expect(disabled(revoked, 'PARCEL_DELIVERED')).toBe(true)
+    expect(option(revoked, 'PARCEL_DELIVERED').attributes('title')).toContain('PAYMENT_RELEASE')
+    seedAuth('ADMIN', { ADMIN_MANAGE: true })
+    expect(disabled(mountRole(), 'PARCEL_NOT_HANDED_OVER')).toBe(false)
+  })
+
+  it('le grisage ne remplace jamais le masquage décidé par le back', () => {
+    seedAuth('SUPER_ADMIN')
+    const w = mountRole({ detail: { ...detail, allowedParcelDecisions: ['HANDED_OVER'] } })
+    expect(w.find('[data-test="incident-action-PARCEL_DELIVERED"]').exists()).toBe(false)
+    expect(w.find('[data-test="incident-action-PARCEL_NOT_HANDED_OVER"]').exists()).toBe(false)
+  })
+
+  it('submit sur un geste grisé n’émet rien', async () => {
+    seedAuth('ADMIN', { PAYMENT_RELEASE: false })
+    const w = mountRole({ detail: { ...detail, allowedParcelDecisions: ['DELIVERED'] } })
+    expect((option(w, 'PARCEL_DELIVERED').get('input').element as HTMLInputElement).checked).toBe(false)
+    ;(w.vm as unknown as { submit(): void }).submit()
+    expect(w.emitted('parcel-decision')).toBeUndefined()
+  })
+})

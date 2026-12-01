@@ -11,6 +11,7 @@ import {
   buildIncidentTimeline, disputeAmountLabel, disputeResolutionLabel, disputeSentence, incidentAge, incidentStatusMeta,
   relatedIncidentKey, relatedIncidentLabel, type Incident,
 } from '@/features/incidents/lib/incidentWorkbench'
+import { declarationPartyLabel, declarationStageLabel, declarationStatusLabel } from '@/features/incidents/lib/declarationLabels'
 import type { AdminDisputeDetail, IncidentContext } from '@/features/incidents/types/index'
 import { useAuthStore } from '@/stores/auth'
 import { bidRoute, gate, paymentsOfBidRoute, toHref, userRoute } from '@/lib/adminLinks'
@@ -86,6 +87,7 @@ const facts = computed<{ key: string; label: string; value: string | null; urgen
   const amount = dispute.value ? disputeAmountLabel({ amount: d.amount ?? dispute.value.amount, currency: d.bidCurrency ?? dispute.value.currency }) : null
   return [
     { key: 'amount', label: 'Montant du colis', value: amount },
+    { key: 'bid', label: 'Statut du colis', value: bidStatusLabel(d.bidStatus) },
     { key: 'currency', label: 'Devise du colis', value: d.bidCurrency ?? '—' },
     { key: 'frozen', label: 'Remboursement gelé', value: d.refundFrozen ? 'Oui' : 'Non' },
     { key: 'resolution', label: 'Résolution', value: disputeResolutionLabel(d.resolution) },
@@ -101,6 +103,23 @@ const splitStatusLabel: Record<string, string> = {
   SENDER_REFUNDED: 'Expéditeur remboursé, versement voyageur à reprendre',
   COMPLETED: 'Exécuté',
 }
+
+/** Déclarations de remise et de livraison du colis (back #809), les plus récentes d'abord ; lecture seule. */
+const DECLARATION_TONE: Record<string, string> = {
+  CONFIRMED: 'text-success', AUTO_CONFIRMED: 'text-success',
+  PENDING: 'text-warning', ASKED: 'text-warning',
+  DENIED: 'text-danger', CONTESTED: 'text-danger',
+}
+const declarations = computed(() => (fiche.value?.declarations ?? []).map((d) => ({
+  id: d.id,
+  stage: declarationStageLabel(d.stage),
+  party: declarationPartyLabel(d.declaredBy),
+  status: declarationStatusLabel(d.status),
+  tone: DECLARATION_TONE[d.status] ?? 'text-text-muted',
+  declaredAt: formatDateTime(d.createdAt),
+  respondedAt: formatDateTime(d.respondedAt),
+  autoConfirmAt: d.status === 'PENDING' ? formatDateTime(d.autoConfirmAt) : null,
+})))
 
 const timeline = computed(() => (props.incident ? buildIncidentTimeline(props.incident, fiche.value, props.context?.history) : []))
 const related = computed(() => props.context?.related ?? [])
@@ -170,6 +189,26 @@ const RELATED_TONE = { open: 'text-warning', done: 'text-text-muted' } as const
           >Un litige va être ouvert</span>
         </div>
       </div>
+
+      <!-- Déclarations de remise et de livraison -->
+      <section
+        v-if="declarations.length" aria-label="Déclarations de remise et de livraison" data-test="declarations"
+        class="rounded-card border border-border bg-surface p-5"
+      >
+        <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Déclarations</h3>
+        <ul class="flex flex-col divide-y divide-border">
+          <li v-for="d in declarations" :key="d.id" data-test="declaration-row" class="py-2 text-sm first:pt-0 last:pb-0">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+              <span class="font-medium">{{ d.stage }}</span>
+              <span :class="['text-xs font-medium', d.tone]">{{ d.status }}</span>
+            </div>
+            <p class="mt-0.5 text-xs text-text-muted tabular-nums text-pretty">
+              Déclarée par : {{ d.party }}<template v-if="d.declaredAt">, le {{ d.declaredAt }}</template><template v-if="d.respondedAt"> · Réponse le {{ d.respondedAt }}</template>
+            </p>
+            <p v-if="d.autoConfirmAt" class="mt-0.5 text-xs text-warning tabular-nums">Confirmation automatique prévue le {{ d.autoConfirmAt }}</p>
+          </li>
+        </ul>
+      </section>
 
       <!-- Partage du séquestre -->
       <section v-if="fiche?.split" class="rounded-card border border-border bg-surface p-5 text-sm" data-test="split-result">
