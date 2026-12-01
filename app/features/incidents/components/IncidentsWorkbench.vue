@@ -15,7 +15,8 @@ import {
   type Incident, type KindFilter, type TabFilter,
 } from '@/features/incidents/lib/incidentWorkbench'
 import { formatMajorAmount } from '@/features/finance/types/index'
-import type { DisputeResolution, NoShowDecision } from '@/features/incidents/types/index'
+import { PARCEL_DECISIONS } from '@/features/incidents/lib/parcelDecision'
+import type { DisputeResolution, NoShowDecision, ParcelDecision } from '@/features/incidents/types/index'
 
 /**
  * Poste de traitement des incidents : file fusionnée (litiges et déclarations d'absence, regroupés
@@ -175,6 +176,21 @@ async function onGuarantee(cents: number, beneficiary: string, reason: string) {
   await runDecision(async () => {
     await detail.payGuarantee(cents, beneficiary, reason, detail.dispute.value?.bidCurrency)
     return fromDetail('Fonds de garantie versé.')
+  }, { reload: true })
+}
+/**
+ * Statut du colis décidé (back #809). Litige tranché ailleurs entre-temps (409) : le composable l'a
+ * relu ; la file est relue aussi et le dossier reste ouvert sur sa décision, avec le message.
+ */
+async function onParcelDecision(decision: ParcelDecision, note: string) {
+  await runDecision(async () => {
+    if (await detail.decideParcel(decision, note)) return { ok: true, message: PARCEL_DECISIONS[decision].done }
+    const fresh = detail.dispute.value
+    if (fresh && fresh.id === selected.value?.id && fresh.status !== 'OPEN') {
+      pinned.value = disputeIncident(fresh)
+      await fetch()
+    }
+    return { ok: false, message: detail.error.value ?? 'Décision impossible pour le moment. Réessayez.' }
   }, { reload: true })
 }
 async function onRetrySplit() {
@@ -372,6 +388,7 @@ watch(() => (onThisPage() ? [queryValue('tab'), queryValue('open')] as const : n
             ref="decisionPanel"
             :incident="selected" :detail="fiche" :split-options="detail.splitOptions.value" :busy="busy" :error="decisionError" :has-next="hasNext"
             @resolve="onResolve" @split="onSplit" @guarantee="onGuarantee" @decide-noshow="onDecideNoShow" @retry-split="onRetrySplit"
+            @parcel-decision="onParcelDecision"
           />
         </div>
       </div>

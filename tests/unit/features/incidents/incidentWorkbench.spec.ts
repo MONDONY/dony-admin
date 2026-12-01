@@ -26,6 +26,43 @@ describe('libellés', () => {
     expect(disputeResolutionLabel(null)).toBeNull()
   })
 
+  it('les cinq litiges de déclaration ont un libellé lisible', () => {
+    expect(disputeTypeLabel('HANDOVER_DENIED')).toBe('Remise niée par le voyageur')
+    expect(disputeTypeLabel('DELIVERY_DENIED_CONTESTED')).toBe('Livraison niée, contestée par le voyageur')
+    expect(disputeTypeLabel('HANDOVER_UNCONFIRMED')).toBe('Remise non confirmée')
+    expect(disputeTypeLabel('DELIVERY_UNCONFIRMED')).toBe('Livraison non confirmée')
+    expect(disputeTypeLabel('SENDER_NO_SHOW_UNCONTESTED')).toBe('Absence de l’expéditeur non contestée')
+  })
+
+  it('nomme les décisions sur le colis et le retrait d’une partie', () => {
+    expect(disputeResolutionLabel('PARCEL_HANDED_OVER')).toBe('Colis décidé remis')
+    expect(disputeResolutionLabel('PARCEL_DELIVERED')).toBe('Colis décidé livré')
+    expect(disputeResolutionLabel('PARCEL_NOT_HANDED_OVER')).toBe('Colis décidé non remis (annulé et remboursé)')
+    expect(disputeResolutionLabel('WITHDRAWN_BY_PARTY')).toBe('Position retirée par une partie')
+  })
+
+  it('une phrase pour chaque litige de déclaration', () => {
+    expect(disputeSentence(dispute({ type: 'HANDOVER_DENIED' }))).toMatch(/ne pas l’avoir reçu/)
+    expect(disputeSentence(dispute({ type: 'DELIVERY_DENIED_CONTESTED' }))).toMatch(/le voyageur maintient/)
+    expect(disputeSentence(dispute({ type: 'HANDOVER_UNCONFIRMED' }))).toMatch(/plus de 24 h/)
+    expect(disputeSentence(dispute({ type: 'DELIVERY_UNCONFIRMED' }))).toMatch(/48 h/)
+    expect(disputeSentence(dispute({ type: 'SENDER_NO_SHOW_UNCONTESTED' }))).toMatch(/sans contestation/)
+  })
+
+  it('l’historique nomme la décision sur le colis et les gestes des déclarations', () => {
+    const history = [
+      { action: 'DISPUTE_PARCEL_DECISION', at: '2026-12-01T10:00:00', actorEmail: 'a@yadony.com', note: 'ok' },
+      { action: 'DECLARATION_DISPUTE_WITHDRAWN', at: '2026-11-30T10:00:00' },
+      { action: 'DECLARATION_DISPUTE_REOPENED', at: '2026-11-29T10:00:00' },
+      { action: 'DECLARATION_DISPUTE_OPENED', at: '2026-11-28T10:00:00' },
+    ]
+    const labels = buildIncidentTimeline(disputeIncident(dispute()), null, history).map((i) => i.label)
+    expect(labels).toEqual([
+      'Litige ouvert', 'Litige ouvert après une déclaration', 'Litige rouvert après une déclaration',
+      'Position retirée par une partie', 'Statut du colis décidé',
+    ])
+  })
+
   it('une phrase dit pourquoi le litige existe', () => {
     expect(disputeSentence(dispute({ type: 'SENDER_NO_SHOW_CONTESTED' }))).toMatch(/conteste l’absence/)
     expect(disputeSentence(dispute({ type: 'TRAVELER_DELIVERY_NO_SHOW' }))).toMatch(/à la livraison/)

@@ -5,9 +5,11 @@ import {
 import { NOSHOW_REASON_MIN, NOSHOW_REASON_MAX } from '@/features/incidents/types/index'
 import type {
   AdminDisputeDetail, AdminDisputeListItem, AdminNoShow, DisputeResolution, IncidentHistoryEntry, NoShowDecision,
-  NoShowScope, RelatedIncident,
+  NoShowScope, ParcelDecision, RelatedIncident,
 } from '@/features/incidents/types/index'
 import { formatMajorAmount } from '@/features/finance/types/index'
+import { DECLARATION_DISPUTE_TYPE_LABELS } from '@/features/incidents/lib/declarationLabels'
+import { PARCEL_DECISIONS, PARCEL_NOTE_MAX } from '@/features/incidents/lib/parcelDecision'
 import type { TimelineItem } from '@/features/signalements/reportContext'
 import { parseServerDate, serverDateIso } from '@/lib/serverDate'
 
@@ -54,6 +56,7 @@ const DISPUTE_TYPE_LABELS: Record<string, string> = {
   SENDER_NO_SHOW_CONTESTED: 'Absence de l’expéditeur contestée',
   TRAVELER_DELIVERY_NO_SHOW: 'Voyageur absent à la livraison',
   RECIPIENT_NO_SHOW: 'Destinataire absent à la livraison',
+  ...DECLARATION_DISPUTE_TYPE_LABELS,
 }
 
 function humanize(code: string): string {
@@ -74,12 +77,26 @@ export const DISPUTE_RESOLUTION_LABELS: Record<DisputeResolution, string> = {
   GUARANTEE_PAID: 'Fonds de garantie versé',
   DISMISSED: 'Classé sans suite',
   SPLIT: 'Séquestre partagé',
+  PARCEL_HANDED_OVER: 'Colis décidé remis',
+  PARCEL_DELIVERED: 'Colis décidé livré',
+  PARCEL_NOT_HANDED_OVER: 'Colis décidé non remis (annulé et remboursé)',
+  WITHDRAWN_BY_PARTY: 'Position retirée par une partie',
 }
 export const disputeResolutionLabel = (r: string | null | undefined): string | null =>
   r ? (DISPUTE_RESOLUTION_LABELS[r as DisputeResolution] ?? humanize(r)) : null
 
+/** Pourquoi un litige de déclaration de remise ou de livraison existe (back #809). */
+const DECLARATION_SENTENCES: Record<string, string> = {
+  HANDOVER_DENIED: 'L’expéditeur dit avoir remis le colis, le voyageur dit ne pas l’avoir reçu.',
+  DELIVERY_DENIED_CONTESTED: 'Le voyageur dit avoir livré le colis, l’expéditeur dit ne pas l’avoir reçu et le voyageur maintient.',
+  HANDOVER_UNCONFIRMED: 'Le trajet est parti depuis plus de 24 h sans que la remise du colis soit confirmée.',
+  DELIVERY_UNCONFIRMED: 'Le voyageur dit avoir livré le colis, l’expéditeur n’a pas répondu dans les 48 h.',
+  SENDER_NO_SHOW_UNCONTESTED: 'Le voyageur a déclaré l’expéditeur absent à la remise, sans contestation dans le délai.',
+}
+
 /** Une phrase qui dit pourquoi ce litige existe, pour qu'on n'ait pas à deviner d'après le code du type. */
 export function disputeSentence(d: Pick<AdminDisputeListItem, 'type' | 'senderName' | 'travelerName'>): string {
+  if (DECLARATION_SENTENCES[d.type]) return DECLARATION_SENTENCES[d.type]!
   if (d.type === 'SENDER_NO_SHOW_CONTESTED') return 'L’expéditeur conteste l’absence que le voyageur lui reproche à la remise du colis.'
   if (d.type === 'TRAVELER_DELIVERY_NO_SHOW' || d.type === 'RECIPIENT_NO_SHOW') return 'Litige ouvert à la suite d’une absence signalée à la livraison du colis.'
   return `${d.senderName ?? 'L’expéditeur'} et ${d.travelerName ?? 'le voyageur'} sont en désaccord sur ce colis.`
@@ -285,6 +302,10 @@ const AUDIT_LABELS: Record<string, string> = {
   SPLIT_RETRY: 'Partage du séquestre repris',
   NOSHOW_CONFIRMED_BY_ADMIN: 'Absence confirmée',
   NOSHOW_REJECTED_BY_ADMIN: 'Déclaration rejetée',
+  DISPUTE_PARCEL_DECISION: 'Statut du colis décidé',
+  DECLARATION_DISPUTE_OPENED: 'Litige ouvert après une déclaration',
+  DECLARATION_DISPUTE_REOPENED: 'Litige rouvert après une déclaration',
+  DECLARATION_DISPUTE_WITHDRAWN: 'Position retirée par une partie',
 }
 
 /**
@@ -338,9 +359,17 @@ export function followingIncidentKey(order: readonly Incident[], currentKey: str
 
 // ---- Décision ----
 
+/** Décision sur le colis d'un litige de déclaration (back #809), un geste par décision. */
+export type ParcelAction = 'PARCEL_HANDED_OVER' | 'PARCEL_DELIVERED' | 'PARCEL_NOT_HANDED_OVER'
+
 export type IncidentAction =
   | 'RESOLVED_FOR_SENDER' | 'RESOLVED_FOR_TRAVELER' | 'SPLIT' | 'GUARANTEE' | 'DISMISSED'
   | 'NOSHOW_CONFIRM' | 'NOSHOW_REJECT'
+  | ParcelAction
+
+export const parcelAction = (d: ParcelDecision): ParcelAction => `PARCEL_${d}`
+export const isParcelAction = (a: IncidentAction): a is ParcelAction => a.startsWith('PARCEL_')
+export const parcelDecisionOf = (a: ParcelAction): ParcelDecision => a.slice('PARCEL_'.length) as ParcelDecision
 
 export const INCIDENT_ACTION_LABELS: Record<IncidentAction, string> = {
   RESOLVED_FOR_SENDER: 'Trancher pour l’expéditeur',
@@ -350,6 +379,9 @@ export const INCIDENT_ACTION_LABELS: Record<IncidentAction, string> = {
   DISMISSED: 'Classer sans suite',
   NOSHOW_CONFIRM: 'Confirmer l’absence',
   NOSHOW_REJECT: 'Rejeter la déclaration',
+  PARCEL_HANDED_OVER: PARCEL_DECISIONS.HANDED_OVER.label,
+  PARCEL_DELIVERED: PARCEL_DECISIONS.DELIVERED.label,
+  PARCEL_NOT_HANDED_OVER: PARCEL_DECISIONS.NOT_HANDED_OVER.label,
 }
 export const INCIDENT_ACTION_HELP: Record<IncidentAction, string> = {
   RESOLVED_FOR_SENDER: 'Le litige est clos en faveur de l’expéditeur.',
@@ -359,13 +391,19 @@ export const INCIDENT_ACTION_HELP: Record<IncidentAction, string> = {
   DISMISSED: 'Aucune suite : le litige est clos sans décision sur l’argent.',
   NOSHOW_CONFIRM: 'L’absence est établie.',
   NOSHOW_REJECT: 'La déclaration est classée, le colis continue.',
+  PARCEL_HANDED_OVER: PARCEL_DECISIONS.HANDED_OVER.help,
+  PARCEL_DELIVERED: PARCEL_DECISIONS.DELIVERED.help,
+  PARCEL_NOT_HANDED_OVER: PARCEL_DECISIONS.NOT_HANDED_OVER.help,
 }
 
-/** Gestes proposés selon l'incident ; vide quand il est déjà traité. Partager exige les deux droits d'argent. */
-export function incidentActionsFor(i: Incident, can: { resolve: boolean; split: boolean }): IncidentAction[] {
+/**
+ * Gestes proposés selon l'incident ; vide quand il est déjà traité. Partager exige les deux droits
+ * d'argent. `parcel` : décisions sur le colis que le back accepte pour ce litige, proposées en premier.
+ */
+export function incidentActionsFor(i: Incident, can: { resolve: boolean; split: boolean; parcel?: readonly ParcelDecision[] }): IncidentAction[] {
   if (!can.resolve || !i.todo) return []
   if (i.dispute) {
-    const list: IncidentAction[] = ['RESOLVED_FOR_SENDER', 'RESOLVED_FOR_TRAVELER']
+    const list: IncidentAction[] = [...(can.parcel ?? []).map(parcelAction), 'RESOLVED_FOR_SENDER', 'RESOLVED_FOR_TRAVELER']
     if (can.split) list.push('SPLIT')
     list.push('GUARANTEE', 'DISMISSED')
     return list
@@ -386,18 +424,28 @@ export const noShowDecisionOf = (a: 'NOSHOW_CONFIRM' | 'NOSHOW_REJECT'): NoShowD
 /** Les formulaires de partage et de fonds de garantie portent leur propre note. */
 export const hasOwnForm = (a: IncidentAction): boolean => a === 'SPLIT' || a === 'GUARANTEE'
 
-/** Note d'un geste : 10 à 500 caractères pour une absence (contrat du back), 3 à 500 pour un litige. */
+/** Longueur maximale de la note d'un geste, selon le contrat du back. */
+export function incidentNoteMax(action: IncidentAction): number {
+  if (isNoShowAction(action)) return NOSHOW_REASON_MAX
+  return isParcelAction(action) ? PARCEL_NOTE_MAX : NOTE_MAX
+}
+
+/**
+ * Note d'un geste : 10 à 500 caractères pour une absence (contrat du back), 3 à 1000 pour une
+ * décision sur le colis, 3 à 500 pour les autres gestes d'un litige.
+ */
 export function incidentNoteError(note: string, action: IncidentAction, legacy = false): string | null {
   if (isNoShowAction(action) && legacy) return null
   const min = isNoShowAction(action) ? NOSHOW_REASON_MIN : NOTE_MIN
-  const max = isNoShowAction(action) ? NOSHOW_REASON_MAX : NOTE_MAX
+  const max = incidentNoteMax(action)
   const n = note.trim().length
   if (n < min) return `Indiquez ce que vous avez vérifié (${min} caractères au moins).`
   if (n > max) return `Note trop longue (${max} caractères au plus).`
   return null
 }
 
-export const INCIDENT_QUICK_NOTES: Record<'dispute' | 'noshow', string[]> = {
+export const INCIDENT_QUICK_NOTES: Record<'dispute' | 'noshow' | 'parcel', string[]> = {
   dispute: ['Preuves examinées', 'Accord des deux parties', 'Aucune réponse de l’autre partie'],
   noshow: ['Appel au voyageur sans réponse', 'Preuve de présence fournie', 'Aucune contestation reçue'],
+  parcel: ['Accord des deux parties', 'Photo du colis examinée', 'Voyageur joint par téléphone', 'Expéditeur joint par téléphone'],
 }

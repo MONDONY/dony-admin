@@ -188,3 +188,70 @@ describe('IncidentCase : absence', () => {
     expect(w.get('[data-test="incident-fact-amount"]').text()).toContain('Espèces')
   })
 })
+
+describe('IncidentCase : remise et livraison confirmées', () => {
+  const incident = disputeIncident(dispute({ type: 'HANDOVER_UNCONFIRMED' }))
+  const declarations = [
+    { id: 'h1', stage: 'HANDOVER', declaredBy: 'TRAVELER', status: 'CONFIRMED', disputeType: null, createdAt: '2026-11-28T10:00:00', respondedAt: '2026-11-28T11:30:00', autoConfirmAt: null },
+    { id: 'l1', stage: 'DELIVERY', declaredBy: 'SENDER', status: 'DENIED', disputeType: 'DELIVERY_DENIED_CONTESTED', createdAt: '2026-11-27T09:00:00', respondedAt: null, autoConfirmAt: '2026-11-29T09:00:00' },
+  ]
+  beforeEach(() => { seedAuth('ADMIN') })
+
+  it('titre et phrase du litige de déclaration', () => {
+    const w = mountCase({ incident })
+    expect(w.get('[data-test="incident-title"]').text()).toBe('Remise non confirmée')
+    expect(w.get('[data-test="incident-sentence"]').text()).toContain('plus de 24 h')
+  })
+
+  it('statut du colis, seulement quand le back le donne', () => {
+    expect(mountCase({ incident, detail: disputeDetail({ bidStatus: 'ACCEPTED' }) }).get('[data-test="incident-fact-bid"]').text()).toContain('Accepté')
+    expect(mountCase({ incident, detail: disputeDetail({ bidStatus: null }) }).find('[data-test="incident-fact-bid"]').exists()).toBe(false)
+    expect(mountCase({ incident, detail: disputeDetail() }).find('[data-test="incident-fact-bid"]').exists()).toBe(false)
+  })
+
+  it('déclarations dans l’ordre reçu : étape, déclarant, statut, dates', () => {
+    const w = mountCase({ incident, detail: disputeDetail({ declarations }) })
+    const rows = w.findAll('[data-test="declaration-row"]')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]!.text()).toContain('Remise du colis')
+    expect(rows[0]!.text()).toContain('Voyageur')
+    expect(rows[0]!.text()).toContain('Confirmée')
+    expect(rows[0]!.text()).toContain('28 nov. à 11:00')
+    expect(rows[0]!.text()).toContain('Réponse le 28 nov. à 12:30')
+    expect(rows[1]!.text()).toContain('Livraison du colis')
+    expect(rows[1]!.text()).toContain('Expéditeur')
+    expect(rows[1]!.text()).toContain('Démentie par l’autre partie')
+    expect(rows[1]!.text()).not.toContain('Réponse le')
+    // Échéance seulement pour une déclaration en attente.
+    expect(rows[1]!.text()).not.toContain('Confirmation automatique')
+  })
+
+  it('confirmation automatique prévue pour une déclaration en attente', () => {
+    const pending = [{ ...declarations[1]!, status: 'PENDING' }]
+    expect(mountCase({ incident, detail: disputeDetail({ declarations: pending }) }).get('[data-test="declaration-row"]').text())
+      .toContain('Confirmation automatique prévue le 29 nov. à 10:00')
+  })
+
+  it('valeurs inconnues affichées brutes, sans planter', () => {
+    const odd = [{ ...declarations[0]!, stage: 'PICKUP', status: 'LOST_IN_SPACE', declaredBy: 'RECIPIENT' }]
+    const text = mountCase({ incident, detail: disputeDetail({ declarations: odd }) }).get('[data-test="declaration-row"]').text()
+    expect(text).toContain('PICKUP')
+    expect(text).toContain('LOST_IN_SPACE')
+    expect(text).toContain('RECIPIENT')
+  })
+
+  it('pas de section sans déclaration (vide, null ou ancien back)', () => {
+    for (const d of [disputeDetail({ declarations: [] }), disputeDetail({ declarations: null }), disputeDetail()]) {
+      expect(mountCase({ incident, detail: d }).find('[data-test="declarations"]').exists()).toBe(false)
+    }
+  })
+
+  it('visibles pour un litige résolu et pour SUPPORT', () => {
+    seedAuth('SUPPORT')
+    const resolved = disputeIncident(dispute({ type: 'HANDOVER_UNCONFIRMED', status: 'RESOLVED' }))
+    const w = mountCase({ incident: resolved, detail: disputeDetail({ status: 'RESOLVED', resolution: 'PARCEL_HANDED_OVER', bidStatus: 'HANDED_OVER', declarations }) })
+    expect(w.get('[data-test="incident-fact-bid"]').text()).toContain('Remis')
+    expect(w.get('[data-test="incident-fact-resolution"]').text()).toContain('Colis décidé remis')
+    expect(w.findAll('[data-test="declaration-row"]')).toHaveLength(2)
+  })
+})

@@ -1,6 +1,7 @@
 import { bidStatusMeta } from '@/features/bids/components/bidStatus'
 import { announcementStatusMeta } from '@/features/bids/lib/bidLabels'
 import { formatAmount } from '@/features/finance/types/index'
+import { DECLARATION_DISPUTE_TYPE_LABELS } from '@/features/incidents/lib/declarationLabels'
 import { paymentStatusMeta } from '@/features/payments/components/paymentStatus'
 import { REPORT_REASON_LABELS } from '@/features/signalements/reportReasons'
 import { REPORT_TARGET_TYPE_LABELS } from '@/features/signalements/reportActionLabels'
@@ -110,6 +111,7 @@ const DISPUTE_TYPES: Record<string, string> = {
   RECIPIENT_NO_SHOW_CONTESTED: 'Absence du destinataire contestée',
   TRAVELER_DELIVERY_NO_SHOW: 'Voyageur absent à la livraison',
   TRAVELER_DELIVERY_NO_SHOW_CONTESTED: 'Absence du voyageur à la livraison contestée',
+  ...DECLARATION_DISPUTE_TYPE_LABELS,
 }
 export function disputeTypeLabel(t: string | null | undefined): string {
   if (!t) return '—'
