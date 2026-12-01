@@ -1,6 +1,31 @@
 export type DisputeStatus = 'OPEN' | 'RESOLVED'
-export type DisputeResolution = 'RESOLVED_FOR_SENDER' | 'RESOLVED_FOR_TRAVELER' | 'GUARANTEE_PAID' | 'DISMISSED' | 'SPLIT'
+/**
+ * Les cinq premières se choisissent avec `/resolve` ; `PARCEL_*` viennent d'une décision sur le colis
+ * (`/parcel-decision`), `WITHDRAWN_BY_PARTY` d'une partie qui retire sa position (back #809).
+ */
+export type DisputeResolution =
+  | 'RESOLVED_FOR_SENDER' | 'RESOLVED_FOR_TRAVELER' | 'GUARANTEE_PAID' | 'DISMISSED' | 'SPLIT'
+  | 'PARCEL_HANDED_OVER' | 'PARCEL_DELIVERED' | 'PARCEL_NOT_HANDED_OVER' | 'WITHDRAWN_BY_PARTY'
 export type DisputeStatusFilter = 'TOUS' | DisputeStatus
+
+/** Statut du colis décidé par l'admin sur un litige de déclaration (`POST /admin/disputes/{id}/parcel-decision`). */
+export type ParcelDecision = 'HANDED_OVER' | 'DELIVERED' | 'NOT_HANDED_OVER'
+
+/** Déclaration de remise ou de livraison du colis d'un litige, sans photo ni donnée personnelle (back #809). */
+export interface AdminDisputeDeclaration {
+  id: string
+  /** `HANDOVER` (remise) ou `DELIVERY` (livraison). */
+  stage: string
+  /** `SENDER` ou `TRAVELER`. */
+  declaredBy: string
+  /** `ASKED`, `PENDING`, `CONFIRMED`, `AUTO_CONFIRMED`, `DENIED`, `CONTESTED`, `WITHDRAWN` ou `SUPERSEDED`. */
+  status: string
+  disputeType: string | null
+  createdAt: string
+  respondedAt: string | null
+  /** Échéance de la validation automatique (livraison en attente). */
+  autoConfirmAt: string | null
+}
 
 export interface AdminDisputeListItem {
   id: string; bidId: string; type: string; status: DisputeStatus
@@ -21,6 +46,14 @@ export interface AdminDisputeDetail extends AdminDisputeListItem {
   senderRefundAmount?: number | null; travelerPayoutAmount?: number | null; splitCurrency?: string | null
   /** Exécution du partage chez Stripe, null sans partage. */
   split?: AdminDisputeSplit | null
+  /** Statut actuel du colis (`BidStatus`), null sans colis. Les quatre champs suivants manquent sur un back antérieur à #809. */
+  bidStatus?: string | null
+  /** Le back accepte une décision sur le colis : type de déclaration, colis lié, litige ouvert. Absent vaut faux. */
+  parcelDecisionAllowed?: boolean
+  /** Décisions acceptées pour le statut actuel du colis, dans l'ordre d'affichage. Absent ou vide : aucune. */
+  allowedParcelDecisions?: ParcelDecision[] | null
+  /** Déclarations de remise et de livraison du colis, les plus récentes d'abord. */
+  declarations?: AdminDisputeDeclaration[] | null
 }
 
 export type DisputeSplitStatus = 'CLAIMED' | 'SENDER_REFUNDED' | 'COMPLETED'

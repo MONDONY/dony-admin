@@ -37,6 +37,21 @@ describe('incidentsService', () => {
     await incidentsService.retrySplit('d1')
     expect(apiMock).toHaveBeenCalledWith('/admin/disputes/d1/split/retry', { method: 'POST' })
   })
+  it('decideParcel POSTe la décision et la note', async () => {
+    apiMock.mockResolvedValue({ id: 'd1', status: 'RESOLVED', resolution: 'PARCEL_DELIVERED' })
+    const res = await incidentsService.decideParcel('d1', 'DELIVERED', 'note')
+    expect(apiMock).toHaveBeenCalledWith('/admin/disputes/d1/parcel-decision', { method: 'POST', body: { decision: 'DELIVERED', note: 'note' } })
+    expect(res.resolution).toBe('PARCEL_DELIVERED')
+  })
+  it('decideParcel omet une note vide ou blanche, et rogne la note', async () => {
+    apiMock.mockResolvedValue({ id: 'd1' })
+    await incidentsService.decideParcel('d1', 'HANDED_OVER', '   ')
+    expect(apiMock).toHaveBeenLastCalledWith('/admin/disputes/d1/parcel-decision', { method: 'POST', body: { decision: 'HANDED_OVER' } })
+    await incidentsService.decideParcel('d1', 'NOT_HANDED_OVER')
+    expect(apiMock).toHaveBeenLastCalledWith('/admin/disputes/d1/parcel-decision', { method: 'POST', body: { decision: 'NOT_HANDED_OVER' } })
+    await incidentsService.decideParcel('d1', 'NOT_HANDED_OVER', '  jamais remis  ')
+    expect(apiMock).toHaveBeenLastCalledWith('/admin/disputes/d1/parcel-decision', { method: 'POST', body: { decision: 'NOT_HANDED_OVER', note: 'jamais remis' } })
+  })
   describe('no-shows', () => {
     const raw = {
       id: 'c1', bidId: 'b1', scope: 'HANDOVER', reason: 'SENDER_NO_SHOW', status: 'PENDING_CONFIRMATION',

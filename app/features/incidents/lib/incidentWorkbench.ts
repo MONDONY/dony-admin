@@ -8,6 +8,7 @@ import type {
   NoShowScope, RelatedIncident,
 } from '@/features/incidents/types/index'
 import { formatMajorAmount } from '@/features/finance/types/index'
+import { DECLARATION_DISPUTE_TYPE_LABELS } from '@/features/incidents/lib/declarationLabels'
 import type { TimelineItem } from '@/features/signalements/reportContext'
 import { parseServerDate, serverDateIso } from '@/lib/serverDate'
 
@@ -54,6 +55,7 @@ const DISPUTE_TYPE_LABELS: Record<string, string> = {
   SENDER_NO_SHOW_CONTESTED: 'Absence de l’expéditeur contestée',
   TRAVELER_DELIVERY_NO_SHOW: 'Voyageur absent à la livraison',
   RECIPIENT_NO_SHOW: 'Destinataire absent à la livraison',
+  ...DECLARATION_DISPUTE_TYPE_LABELS,
 }
 
 function humanize(code: string): string {
@@ -74,12 +76,26 @@ export const DISPUTE_RESOLUTION_LABELS: Record<DisputeResolution, string> = {
   GUARANTEE_PAID: 'Fonds de garantie versé',
   DISMISSED: 'Classé sans suite',
   SPLIT: 'Séquestre partagé',
+  PARCEL_HANDED_OVER: 'Colis décidé remis',
+  PARCEL_DELIVERED: 'Colis décidé livré',
+  PARCEL_NOT_HANDED_OVER: 'Colis décidé non remis (annulé et remboursé)',
+  WITHDRAWN_BY_PARTY: 'Position retirée par une partie',
 }
 export const disputeResolutionLabel = (r: string | null | undefined): string | null =>
   r ? (DISPUTE_RESOLUTION_LABELS[r as DisputeResolution] ?? humanize(r)) : null
 
+/** Pourquoi un litige de déclaration de remise ou de livraison existe (back #809). */
+const DECLARATION_SENTENCES: Record<string, string> = {
+  HANDOVER_DENIED: 'L’expéditeur dit avoir remis le colis, le voyageur dit ne pas l’avoir reçu.',
+  DELIVERY_DENIED_CONTESTED: 'Le voyageur dit avoir livré le colis, l’expéditeur dit ne pas l’avoir reçu et le voyageur maintient.',
+  HANDOVER_UNCONFIRMED: 'Le trajet est parti depuis plus de 24 h sans que la remise du colis soit confirmée.',
+  DELIVERY_UNCONFIRMED: 'Le voyageur dit avoir livré le colis, l’expéditeur n’a pas répondu dans les 48 h.',
+  SENDER_NO_SHOW_UNCONTESTED: 'Le voyageur a déclaré l’expéditeur absent à la remise, sans contestation dans le délai.',
+}
+
 /** Une phrase qui dit pourquoi ce litige existe, pour qu'on n'ait pas à deviner d'après le code du type. */
 export function disputeSentence(d: Pick<AdminDisputeListItem, 'type' | 'senderName' | 'travelerName'>): string {
+  if (DECLARATION_SENTENCES[d.type]) return DECLARATION_SENTENCES[d.type]!
   if (d.type === 'SENDER_NO_SHOW_CONTESTED') return 'L’expéditeur conteste l’absence que le voyageur lui reproche à la remise du colis.'
   if (d.type === 'TRAVELER_DELIVERY_NO_SHOW' || d.type === 'RECIPIENT_NO_SHOW') return 'Litige ouvert à la suite d’une absence signalée à la livraison du colis.'
   return `${d.senderName ?? 'L’expéditeur'} et ${d.travelerName ?? 'le voyageur'} sont en désaccord sur ce colis.`
@@ -285,6 +301,10 @@ const AUDIT_LABELS: Record<string, string> = {
   SPLIT_RETRY: 'Partage du séquestre repris',
   NOSHOW_CONFIRMED_BY_ADMIN: 'Absence confirmée',
   NOSHOW_REJECTED_BY_ADMIN: 'Déclaration rejetée',
+  DISPUTE_PARCEL_DECISION: 'Statut du colis décidé',
+  DECLARATION_DISPUTE_OPENED: 'Litige ouvert après une déclaration',
+  DECLARATION_DISPUTE_REOPENED: 'Litige rouvert après une déclaration',
+  DECLARATION_DISPUTE_WITHDRAWN: 'Position retirée par une partie',
 }
 
 /**

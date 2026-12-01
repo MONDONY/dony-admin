@@ -2,6 +2,7 @@ import { useApi } from '@/composables/useApi'
 import type {
   AdminDisputeDetail, AdminDisputePage, DisputeStatusFilter, DisputeResolution, AdminDisputeSplitOptions,
   AdminNoShow, AdminNoShowPage, IncidentContext, AdminNoShowPageRaw, AdminNoShowRaw, NoShowFilters, NoShowParty, NoShowStatus,
+  ParcelDecision,
 } from '@/features/incidents/types/index'
 
 /** Rôles déduits du motif quand l'ancien back ne décrit pas les parties. */
@@ -56,6 +57,16 @@ export const incidentsService = {
     return useApi()<AdminDisputeDetail>(`/admin/disputes/${id}/resolve`, {
       method: 'POST', body: { resolution: 'SPLIT', note, senderRefundAmount, travelerPayoutAmount },
     })
+  },
+  /**
+   * Statut du colis décidé sur un litige de déclaration (back #809) ; répond le litige résolu.
+   * La note interne n'est envoyée que si elle n'est pas vide.
+   */
+  decideParcel(id: string, decision: ParcelDecision, note?: string): Promise<AdminDisputeDetail> {
+    const body: { decision: ParcelDecision; note?: string } = { decision }
+    const text = note?.trim()
+    if (text) body.note = text
+    return useApi()<AdminDisputeDetail>(`/admin/disputes/${id}/parcel-decision`, { method: 'POST', body })
   },
   getSplitOptions(id: string): Promise<AdminDisputeSplitOptions> {
     return useApi()<AdminDisputeSplitOptions>(`/admin/disputes/${id}/split-options`)

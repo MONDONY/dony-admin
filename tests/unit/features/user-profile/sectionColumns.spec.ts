@@ -91,6 +91,8 @@ describe('sectionColumns', () => {
     const d = { id: 'd', bidId: 'b', type: 'PARCEL_DAMAGED', status: 'OPEN', role: 'SENDER', createdAt: '2026-10-20T10:00:00Z', resolvedAt: null }
     expect(txt(disputeColumns, 'type', { ...d, type: 'ADMIN_PARCEL_DAMAGED' })).toBe('Ouvert par l’administration : Colis abîmé')
     expect(txt(disputeColumns, 'type', { ...d, type: 'SENDER_NO_SHOW_CONTESTED' })).toBe('Absence de l’expéditeur contestée')
+    expect(txt(disputeColumns, 'type', { ...d, type: 'HANDOVER_DENIED' })).toBe('Remise niée par le voyageur')
+    expect(txt(disputeColumns, 'type', { ...d, type: 'DELIVERY_UNCONFIRMED' })).toBe('Livraison non confirmée')
     expect(txt(disputeColumns, 'type', { ...d, type: 'ADMIN_ZZZ' })).toBe('Type non répertorié (ADMIN_ZZZ)')
     expect(txt(disputeColumns, 'type', { ...d, type: 'PARCEL_DAMAGED' })).toBe('Type non répertorié (PARCEL_DAMAGED)')
     expect(txt(disputeColumns, 'type', { ...d, type: null })).toBe('—')
