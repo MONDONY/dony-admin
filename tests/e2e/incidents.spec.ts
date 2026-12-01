@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Route } from '@playwright/test'
 
-const admin = (role: 'ADMIN' | 'SUPPORT') => ({ id: 'a1', email: 'admin.1@yadony.com', role, status: 'ACTIVE', mustChangePassword: false, permissionOverrides: {} })
+type Role = 'SUPER_ADMIN' | 'ADMIN' | 'SUPPORT'
+const admin = (role: Role) => ({ id: 'a1', email: 'admin.1@yadony.com', role, status: 'ACTIVE', mustChangePassword: false, permissionOverrides: {} })
 const REASON = 'Absent au rendez-vous, confirmé par téléphone'
 const SENDER = '11111111-1111-4111-8111-111111111111'
 const TRAVELER = '22222222-2222-4222-8222-222222222222'
@@ -28,7 +29,7 @@ const page = (content: unknown[]) => ({ content, totalElements: content.length, 
 const noShowRow = (id: string) => `[data-test="incident-row-noshow:${id}"]`
 
 interface Mocks { disputes?: unknown[]; noshows?: unknown[]; context?: unknown; onNoShowPost?: (_route: Route, _action: string, _id: string) => Promise<void> | void }
-async function setup(p: Page, role: 'ADMIN' | 'SUPPORT', { disputes = [], noshows = [], context, onNoShowPost }: Mocks = {}) {
+async function setup(p: Page, role: Role, { disputes = [], noshows = [], context, onNoShowPost }: Mocks = {}) {
   await p.addInitScript((u) => { (window as unknown as { __yadonyAuthSeed: typeof u }).__yadonyAuthSeed = u }, admin(role))
   await p.route('**/api/v1/admin/disputes**', (route) => {
     const url = route.request().url(); const m = route.request().method()
@@ -324,4 +325,187 @@ test('ancien back : pas de contexte, ni section ni message', async ({ page: p })
   await expect(p.locator('[data-test="incident-related"]')).toHaveCount(0)
   await expect(p.locator('[data-test="incident-context-error"]')).toHaveCount(0)
   await expect(p.locator('[data-test="summary-frozen-amounts"]')).toHaveCount(0)
+})
+
+// ---- Remise et livraison confirmées : décision sur le colis (back #809) ----
+
+const D2 = { id: 'd2', bidId: BID, type: 'HANDOVER_UNCONFIRMED', status: 'OPEN', senderName: 'Koro DIAKITE', travelerName: 'Ibra DIANE', refundFrozen: false, createdAt: '2026-11-28T10:00:00' }
+const DECLARATIONS = [
+  { id: 'h2', stage: 'HANDOVER', declaredBy: 'SENDER', status: 'DENIED', disputeType: 'HANDOVER_DENIED', createdAt: '2026-11-28T09:00:00', respondedAt: '2026-11-28T09:30:00', autoConfirmAt: null },
+  { id: 'h1', stage: 'HANDOVER', declaredBy: 'TRAVELER', status: 'WITHDRAWN', disputeType: null, createdAt: '2026-11-27T09:00:00', respondedAt: null, autoConfirmAt: null },
+]
+const D2_DETAIL = {
+  ...D2, resolution: null, resolvedAt: null, resolutionNote: null, beneficiaryUserId: null, senderId: SENDER, travelerId: TRAVELER, bidCurrency: 'EUR',
+  bidStatus: 'ACCEPTED', parcelDecisionAllowed: true, allowedParcelDecisions: ['HANDED_OVER', 'NOT_HANDED_OVER'], declarations: DECLARATIONS,
+}
+const resolvedAs = (resolution: string) => ({ ...D2_DETAIL, status: 'RESOLVED', resolution, parcelDecisionAllowed: false, allowedParcelDecisions: [] })
+const problem = (status: number, code: string, detail?: string) => ({ status, contentType: 'application/problem+json', json: { status, code, ...(detail ? { detail } : {}) } })
+
+interface ParcelMocks {
+  detail?: Record<string, unknown>
+  /** Réponse au POST de décision ; `undefined` : succès avec le litige résolu. */
+  decide?: { status: number; contentType: string; json: unknown }
+  /** Litige relu après la décision (resynchronisation ou succès). */
+  after?: Record<string, unknown>
+}
+async function parcelSetup(p: Page, role: Role, { detail = D2_DETAIL, decide, after = resolvedAs('PARCEL_HANDED_OVER') }: ParcelMocks = {}) {
+  const state = { gets: 0, posted: null as unknown, decided: false }
+  await setup(p, role, { disputes: [D2] })
+  await p.route('**/api/v1/admin/disputes?**', (route) => {
+    const status = new URL(route.request().url()).searchParams.get('status')
+    // Résolu après un succès, ou par un autre admin (409) : il quitte la file des litiges ouverts.
+    const resolved = state.decided && (!decide || decide.status === 409)
+    if (status === 'RESOLVED') return route.fulfill({ json: page(resolved ? [{ ...D2, status: 'RESOLVED' }] : []) })
+    return route.fulfill({ json: page(resolved ? [] : [D2]) })
+  })
+  await p.route('**/api/v1/admin/disputes/d2**', (route) => {
+    const req = route.request(); const url = req.url()
+    if (url.includes('/split-options') || url.endsWith('/context')) return route.fulfill({ status: 404, json: {} })
+    if (req.method() === 'POST' && url.endsWith('/parcel-decision')) {
+      state.posted = req.postDataJSON()
+      state.decided = true
+      return decide ? route.fulfill(decide) : route.fulfill({ json: after })
+    }
+    state.gets++
+    return route.fulfill({ json: state.decided ? after : detail })
+  })
+  return state
+}
+const parcel = (p: Page, key: string) => p.locator(`[data-test="incident-action-PARCEL_${key}"]`)
+
+test('litige de déclaration : statut du colis, déclarations et seuls les gestes permis par le back', async ({ page: p }) => {
+  const errors: string[] = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  await parcelSetup(p, 'ADMIN')
+  await p.goto('/incidents')
+  await expect(p.locator('[data-test="incident-row-dispute:d2"]')).toContainText('Remise non confirmée')
+  await expect(p.locator('[data-test="incident-title"]')).toHaveText('Remise non confirmée')
+  await expect(p.locator('[data-test="incident-fact-bid"]')).toContainText('Accepté')
+  const rows = p.locator('[data-test="declaration-row"]')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.first()).toContainText('Remise du colis')
+  await expect(rows.first()).toContainText('Expéditeur')
+  await expect(rows.first()).toContainText('Démentie par l’autre partie')
+  await expect(rows.nth(1)).toContainText('Voyageur')
+  await expect(rows.nth(1)).toContainText('Retirée')
+  await expect(p.locator('[data-test="parcel-decision-group"]')).toContainText('Décider du colis')
+  await expect(parcel(p, 'HANDED_OVER')).toBeVisible()
+  await expect(parcel(p, 'NOT_HANDED_OVER')).toBeVisible()
+  await expect(parcel(p, 'DELIVERED')).toHaveCount(0)
+  // ADMIN n'a pas ADMIN_MANAGE : « pas remis » reste visible, grisé, avec la raison.
+  await expect(parcel(p, 'NOT_HANDED_OVER').locator('input')).toBeDisabled()
+  await expect(parcel(p, 'NOT_HANDED_OVER')).toContainText('ADMIN_MANAGE')
+  await expect(parcel(p, 'HANDED_OVER').locator('input')).toBeEnabled()
+  const text = await p.locator('main').innerText()
+  expect(text).not.toContain('HANDOVER_UNCONFIRMED')
+  expect(text).not.toContain('DENIED')
+  expect(errors).toEqual([])
+})
+
+test('ancien back : ni geste sur le colis, ni statut, ni déclarations, sans erreur', async ({ page: p }) => {
+  const errors: string[] = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  const { bidStatus: _b, parcelDecisionAllowed: _a, allowedParcelDecisions: _l, declarations: _d, ...legacy } = D2_DETAIL
+  await parcelSetup(p, 'SUPER_ADMIN', { detail: legacy })
+  await p.goto('/incidents')
+  await expect(p.locator('[data-test="incident-fact-currency"]')).toContainText('EUR')
+  await expect(p.locator('[data-test="incident-action-RESOLVED_FOR_SENDER"]')).toBeVisible()
+  await expect(p.locator('[data-test^="incident-action-PARCEL_"]')).toHaveCount(0)
+  await expect(p.locator('[data-test="parcel-decision-group"]')).toHaveCount(0)
+  await expect(p.locator('[data-test="incident-fact-bid"]')).toHaveCount(0)
+  await expect(p.locator('[data-test="declarations"]')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('« Colis remis » : note obligatoire, décision envoyée, litige résolu et libellé lisible', async ({ page: p }) => {
+  const state = await parcelSetup(p, 'ADMIN')
+  await p.goto('/incidents')
+  await parcel(p, 'HANDED_OVER').click()
+  await expect(p.locator('[data-test="incident-preview"]')).toContainText('code de retrait est créé et envoyé')
+  const confirm = p.locator('[data-test="incident-confirm"]')
+  await expect(confirm).toContainText('Marquer comme remis')
+  await expect(confirm).toBeDisabled()
+  await p.locator('[data-test="incident-note"]').fill('Voyageur joint par téléphone')
+  await confirm.click()
+  await expect(p.locator('[data-test="incidents-done"]')).toHaveText('Colis décidé remis. Le litige est clos.')
+  expect(state.posted).toEqual({ decision: 'HANDED_OVER', note: 'Voyageur joint par téléphone' })
+  await expect(p.locator('[data-test="incident-row-dispute:d2"]')).toHaveCount(0)
+  await p.locator('[data-test="tab-DONE"]').click()
+  await expect(p.locator('[data-test="incident-decision-done"]')).toContainText('Colis décidé remis')
+  await expect(p.locator('[data-test="incident-fact-resolution"]')).toContainText('Colis décidé remis')
+})
+
+test('litige sans décision possible sur le colis : aucun geste sur le colis', async ({ page: p }) => {
+  await setup(p, 'SUPER_ADMIN', { disputes: [{ ...DISPUTE, type: 'SENDER_NO_SHOW_CONTESTED' }] })
+  await p.route('**/api/v1/admin/disputes/d1', (route) => route.fulfill({ json: {
+    ...DISPUTE_DETAIL, type: 'SENDER_NO_SHOW_CONTESTED', bidStatus: 'ACCEPTED', parcelDecisionAllowed: false, allowedParcelDecisions: [], declarations: [],
+  } }))
+  await p.goto('/incidents')
+  await expect(p.locator('[data-test="incident-fact-bid"]')).toContainText('Accepté')
+  await expect(p.locator('[data-test="incident-action-RESOLVED_FOR_SENDER"]')).toBeVisible()
+  await expect(p.locator('[data-test^="incident-action-PARCEL_"]')).toHaveCount(0)
+})
+
+test('SUPER_ADMIN : « Colis pas remis » actif, remboursement annoncé, bouton rouge', async ({ page: p }) => {
+  const state = await parcelSetup(p, 'SUPER_ADMIN', { after: resolvedAs('PARCEL_NOT_HANDED_OVER') })
+  await p.goto('/incidents')
+  await expect(parcel(p, 'NOT_HANDED_OVER').locator('input')).toBeEnabled()
+  // Jamais choisi d'emblée.
+  await expect(parcel(p, 'HANDED_OVER').locator('input')).toBeChecked()
+  await parcel(p, 'NOT_HANDED_OVER').click()
+  await expect(p.locator('[data-test="incident-preview"]')).toContainText('remboursé')
+  await expect(p.locator('[data-test="incident-preview"]')).toContainText('définitive')
+  await expect(p.locator('[data-test="incident-confirm"]')).toHaveAttribute('data-tone', 'danger')
+  await p.locator('[data-test="incident-note"]').fill('Colis jamais remis, confirmé par les deux parties')
+  await p.locator('[data-test="incident-confirm"]').click()
+  await expect(p.locator('[data-test="incidents-done"]')).toContainText('annulé et l’expéditeur remboursé')
+  expect(state.posted).toEqual({ decision: 'NOT_HANDED_OVER', note: 'Colis jamais remis, confirmé par les deux parties' })
+})
+
+const REFUSALS = [
+  { name: '422 incompatible : détail du back', decide: problem(422, 'parcel-decision-incompatible', 'Cette décision ne correspond pas au statut actuel du colis.'), expected: 'Cette décision ne correspond pas au statut actuel du colis.' },
+  { name: '404 drapeau éteint : message dédié', decide: problem(404, 'feature-disabled', 'Not found'), expected: 'désactivée sur cet environnement' },
+  { name: '403 droits : permissions nommées', decide: problem(403, 'parcel-decision-permission-required'), expected: 'il faut PAYMENT_RELEASE' },
+]
+for (const r of REFUSALS) {
+  test(`refus ${r.name}, litige resté ouvert, pas de relecture`, async ({ page: p }) => {
+    const state = await parcelSetup(p, 'ADMIN', { decide: r.decide })
+    await p.goto('/incidents')
+    await p.locator('[data-test="incident-note"]').fill('Photo du colis examinée')
+    await expect.poll(() => state.gets).toBe(1)
+    await p.locator('[data-test="incident-confirm"]').click()
+    await expect(p.locator('[data-test="incident-error"]')).toContainText(r.expected)
+    await expect(p.locator('[data-test="incident-row-dispute:d2"]')).toBeVisible()
+    await expect(p.locator('[data-test="incident-confirm"]')).toBeVisible()
+    await expect(p).toHaveURL(/\/incidents/)
+    expect(state.gets).toBe(1)
+  })
+}
+
+test('« Colis livré » refusé, trajet pas parti : message clair, sans relecture', async ({ page: p }) => {
+  const state = await parcelSetup(p, 'ADMIN', {
+    detail: { ...D2_DETAIL, type: 'DELIVERY_UNCONFIRMED', bidStatus: 'HANDED_OVER', allowedParcelDecisions: ['DELIVERED'] },
+    decide: problem(422, 'trip-not-departed', 'The trip has not left yet.'),
+  })
+  await p.goto('/incidents')
+  await expect(parcel(p, 'DELIVERED')).toBeVisible()
+  await expect(parcel(p, 'HANDED_OVER')).toHaveCount(0)
+  await parcel(p, 'DELIVERED').click()
+  await p.locator('[data-test="incident-note"]').fill('Livraison annoncée par le voyageur')
+  await p.locator('[data-test="incident-confirm"]').click()
+  await expect(p.locator('[data-test="incident-error"]')).toContainText('Le trajet n’est pas encore parti')
+  await expect(p.locator('[data-test="incident-confirm"]')).toBeVisible()
+  expect(state.posted).toEqual({ decision: 'DELIVERED', note: 'Livraison annoncée par le voyageur' })
+  expect(state.gets).toBe(1)
+})
+
+test('409 tranché ailleurs : message, litige relu, décision affichée à la place des gestes', async ({ page: p }) => {
+  const state = await parcelSetup(p, 'ADMIN', { decide: problem(409, 'dispute-not-open', 'Ce litige n’est plus ouvert.'), after: resolvedAs('PARCEL_DELIVERED') })
+  await p.goto('/incidents')
+  await p.locator('[data-test="incident-note"]').fill('Photo du colis examinée')
+  await p.locator('[data-test="incident-confirm"]').click()
+  await expect(p.locator('[data-test="incident-error"]')).toContainText('Ce litige a déjà été tranché')
+  await expect.poll(() => state.gets).toBeGreaterThanOrEqual(2)
+  await expect(p.locator('[data-test="incident-decision-done"]')).toContainText('Colis décidé livré')
+  await expect(p.locator('[data-test^="incident-action-PARCEL_"]')).toHaveCount(0)
 })
