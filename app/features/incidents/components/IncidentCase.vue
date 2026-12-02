@@ -113,7 +113,7 @@ const DECLARATION_TONE: Record<string, string> = {
 const declarations = computed(() => (fiche.value?.declarations ?? []).map((d) => ({
   id: d.id,
   stage: declarationStageLabel(d.stage),
-  party: declarationAuthorLabel(d.declaredBy, d.disputeType),
+  party: declarationAuthorLabel(d.declaredBy, d.disputeType, d.automatic),
   status: declarationStatusLabel(d.status),
   tone: DECLARATION_TONE[d.status] ?? 'text-text-muted',
   declaredAt: formatDateTime(d.createdAt),

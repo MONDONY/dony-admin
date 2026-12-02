@@ -241,6 +241,15 @@ describe('IncidentCase : remise et livraison confirmées', () => {
     }
   })
 
+  it('champ automatic présent : il prime sur le type de litige', () => {
+    const cases: [boolean, string][] = [[true, 'Relance automatique'], [false, 'Expéditeur']]
+    for (const [automatic, expected] of cases) {
+      const rows = [{ ...declarations[1]!, declaredBy: 'SENDER', status: 'CONTESTED', disputeType: 'HANDOVER_UNCONFIRMED', automatic }]
+      const text = mountCase({ incident, detail: disputeDetail({ declarations: rows }) }).get('[data-test="declaration-row"]').text()
+      expect(text).toContain(`Déclarée par : ${expected}`)
+    }
+  })
+
   it('valeurs inconnues affichées brutes, sans planter', () => {
     const odd = [{ ...declarations[0]!, stage: 'PICKUP', status: 'LOST_IN_SPACE', declaredBy: 'RECIPIENT' }]
     const text = mountCase({ incident, detail: disputeDetail({ declarations: odd }) }).get('[data-test="declaration-row"]').text()
