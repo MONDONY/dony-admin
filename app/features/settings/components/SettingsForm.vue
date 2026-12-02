@@ -54,6 +54,7 @@ const SETTING_META: Record<string, { label: string; unit: string }> = {
   tracking_photos_max_per_bid: { label: 'Photos de suivi par colis (sur 24 h)', unit: 'photos' },
   photo_purge_enabled: { label: 'Suppression des photos activée (sinon à blanc)', unit: '' },
   flights_enabled: { label: 'Billets d’avion (onglet Billets visible dans l’application)', unit: '' },
+  chat_phone_sharing_enabled: { label: 'Partage de numéro de téléphone dans le chat', unit: '' },
   dac7_enabled: { label: 'Collecte DAC7 ouverte (numéro fiscal des voyageurs de l’Union européenne)', unit: '' },
   dac7_reminders_enabled: {
     label: 'Messages DAC7 (invite à l’acceptation d’une réservation, rappels à 14 et 30 jours)',
@@ -499,6 +500,28 @@ function requestSave(key: string) {
           + 'vérifiées ; rien n’est supprimé, elles reprendront si vous réactivez. '
           + 'Effet au prochain démarrage de l’application chez chaque utilisateur.',
       confirmLabel: opening ? 'Activer' : 'Désactiver',
+    }
+    return
+  }
+
+  if (key === 'chat_phone_sharing_enabled') {
+    // Effet immédiat dans les deux sens (le back recopie le réglage dans Firestore) :
+    // confirmation simple qui dit ce qui s'ouvre et ce qui reste bloqué.
+    const opening = raw === 'true'
+    pending.value = {
+      key,
+      value: wire,
+      doubleConfirm: false,
+      title: opening ? 'Autoriser les numéros dans le chat' : 'Bloquer les numéros dans le chat',
+      message: opening
+        ? 'Les utilisateurs pourront s’échanger leur numéro de téléphone dans les messages. '
+          + 'Les e-mails, liens et messageries externes restent bloqués, ainsi que les cartes et '
+          + 'coordonnées bancaires. Effet immédiat pour les versions récentes de l’application (les '
+          + 'anciennes continuent de refuser les numéros). Un échange de numéros hors Yadony '
+          + 'n’est plus empêché.'
+        : 'Les messages contenant un numéro de téléphone seront de nouveau refusés. '
+          + 'Les messages déjà envoyés ne sont pas modifiés. Effet immédiat.',
+      confirmLabel: opening ? 'Autoriser' : 'Bloquer',
     }
     return
   }

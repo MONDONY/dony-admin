@@ -63,6 +63,11 @@ const flights: PlatformSetting = {
   key: 'flights_enabled', value: 'false', type: 'BOOLEAN',
   updatedAt: null, updatedByEmail: null,
 }
+// Partage de numéro de téléphone dans le chat : éteint par défaut.
+const chatPhoneSharing: PlatformSetting = {
+  key: 'chat_phone_sharing_enabled', value: 'false', type: 'BOOLEAN',
+  updatedAt: null, updatedByEmail: null,
+}
 // Statut de voyageur obligatoire pour publier un trajet (lot 2) : facultatif par défaut.
 const travelerStatusRequired: PlatformSetting = {
   key: 'traveler_status_required', value: 'false', type: 'BOOLEAN',
@@ -433,6 +438,41 @@ describe('SettingsForm', () => {
     expect(row.text()).toContain('Billets d’avion')
     expect(row.text()).not.toContain('flights_enabled')
     expect((w.find('[data-test="setting-value-flights_enabled"]').element as HTMLSelectElement).value).toBe('false')
+  })
+
+  it('chat_phone_sharing_enabled porte un libellé lisible et un sélecteur Activé / Désactivé', () => {
+    const w = mountForm({ settings: [chatPhoneSharing] })
+    const row = w.find('[data-test="setting-row-chat_phone_sharing_enabled"]')
+    expect(row.text()).toContain('Partage de numéro de téléphone dans le chat')
+    expect(row.text()).not.toContain('chat_phone_sharing_enabled')
+    expect((w.find('[data-test="setting-value-chat_phone_sharing_enabled"]').element as HTMLSelectElement).value)
+      .toBe('false')
+  })
+
+  it('autoriser les numéros dans le chat : confirmation simple qui garde email et liens bloqués', async () => {
+    const w = mountForm({ settings: [chatPhoneSharing] })
+    await w.find('[data-test="setting-value-chat_phone_sharing_enabled"]').setValue('true')
+    await w.find('[data-test="setting-save-chat_phone_sharing_enabled"]').trigger('click')
+
+    expect(w.find('[data-test="confirmation-input"]').exists()).toBe(false)
+    expect(w.text()).toContain('Autoriser les numéros dans le chat')
+    expect(w.text()).toMatch(/e-mails, liens et messageries externes restent bloqués/)
+    expect(w.text()).toMatch(/anciennes continuent de refuser les numéros/)
+
+    await w.find('[data-test="confirm"]').trigger('click')
+    expect(w.emitted('update')![0]).toEqual(['chat_phone_sharing_enabled', 'true'])
+  })
+
+  it('bloquer à nouveau les numéros dans le chat : effet immédiat', async () => {
+    const on: PlatformSetting = { ...chatPhoneSharing, value: 'true' }
+    const w = mountForm({ settings: [on] })
+    await w.find('[data-test="setting-value-chat_phone_sharing_enabled"]').setValue('false')
+    await w.find('[data-test="setting-save-chat_phone_sharing_enabled"]').trigger('click')
+
+    expect(w.text()).toContain('Bloquer les numéros dans le chat')
+
+    await w.find('[data-test="confirm"]').trigger('click')
+    expect(w.emitted('update')![0]).toEqual(['chat_phone_sharing_enabled', 'false'])
   })
 
   it('traveler_status_required n’a plus de libellé dédié : la clé brute reste lisible', () => {
