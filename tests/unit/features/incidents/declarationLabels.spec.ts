@@ -29,6 +29,19 @@ describe('libellés des déclarations de remise et de livraison', () => {
     expect(declarationAuthorLabel(null, undefined)).toBe('—')
   })
 
+  it('auteur : le champ automatic prime sur le type de litige quand il est présent', () => {
+    expect(declarationAuthorLabel('SENDER', 'HANDOVER_DENIED', true)).toBe('Relance automatique')
+    expect(declarationAuthorLabel('SENDER', null, true)).toBe('Relance automatique')
+    expect(declarationAuthorLabel('SENDER', 'HANDOVER_UNCONFIRMED', false)).toBe('Expéditeur')
+    expect(declarationAuthorLabel('TRAVELER', 'DELIVERY_UNCONFIRMED', false)).toBe('Voyageur')
+  })
+
+  it('auteur : champ absent ou nul, repli sur la déduction par type', () => {
+    expect(declarationAuthorLabel('SENDER', 'DELIVERY_UNCONFIRMED', undefined)).toBe('Relance automatique')
+    expect(declarationAuthorLabel('SENDER', 'DELIVERY_UNCONFIRMED', null)).toBe('Relance automatique')
+    expect(declarationAuthorLabel('SENDER', 'HANDOVER_DENIED', undefined)).toBe('Expéditeur')
+  })
+
   it('chaque statut connu a son libellé', () => {
     expect(['ASKED', 'PENDING', 'CONFIRMED', 'AUTO_CONFIRMED', 'DENIED', 'CONTESTED', 'WITHDRAWN', 'SUPERSEDED'].map(declarationStatusLabel)).toEqual([
       'Question posée', 'En attente de l’autre partie', 'Confirmée', 'Confirmée automatiquement',

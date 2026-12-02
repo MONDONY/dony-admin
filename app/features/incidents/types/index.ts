@@ -21,6 +21,8 @@ export interface AdminDisputeDeclaration {
   /** `ASKED`, `PENDING`, `CONFIRMED`, `AUTO_CONFIRMED`, `DENIED`, `CONTESTED`, `WITHDRAWN` ou `SUPERSEDED`. */
   status: string
   disputeType: string | null
+  /** Vrai quand aucune partie n'a déclaré (escalade par la tâche planifiée), back #811. Absent sur un ancien back. */
+  automatic?: boolean
   createdAt: string
   respondedAt: string | null
   /** Échéance de la validation automatique (livraison en attente). */

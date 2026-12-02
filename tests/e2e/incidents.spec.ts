@@ -333,6 +333,7 @@ const D2 = { id: 'd2', bidId: BID, type: 'HANDOVER_UNCONFIRMED', status: 'OPEN',
 const DECLARATIONS = [
   { id: 'h2', stage: 'HANDOVER', declaredBy: 'SENDER', status: 'DENIED', disputeType: 'HANDOVER_DENIED', createdAt: '2026-11-28T09:00:00', respondedAt: '2026-11-28T09:30:00', autoConfirmAt: null },
   { id: 'h1', stage: 'HANDOVER', declaredBy: 'TRAVELER', status: 'WITHDRAWN', disputeType: null, createdAt: '2026-11-27T09:00:00', respondedAt: null, autoConfirmAt: null },
+  { id: 'h3', stage: 'HANDOVER', declaredBy: 'SENDER', status: 'CONTESTED', disputeType: 'HANDOVER_UNCONFIRMED', automatic: true, createdAt: '2026-11-26T09:00:00', respondedAt: null, autoConfirmAt: null },
 ]
 const D2_DETAIL = {
   ...D2, resolution: null, resolvedAt: null, resolutionNote: null, beneficiaryUserId: null, senderId: SENDER, travelerId: TRAVELER, bidCurrency: 'EUR',
@@ -382,12 +383,13 @@ test('litige de déclaration : statut du colis, déclarations et seuls les geste
   await expect(p.locator('[data-test="incident-title"]')).toHaveText('Remise non confirmée')
   await expect(p.locator('[data-test="incident-fact-bid"]')).toContainText('Accepté')
   const rows = p.locator('[data-test="declaration-row"]')
-  await expect(rows).toHaveCount(2)
+  await expect(rows).toHaveCount(3)
   await expect(rows.first()).toContainText('Remise du colis')
   await expect(rows.first()).toContainText('Expéditeur')
   await expect(rows.first()).toContainText('Démentie par l’autre partie')
   await expect(rows.nth(1)).toContainText('Voyageur')
   await expect(rows.nth(1)).toContainText('Retirée')
+  await expect(rows.nth(2)).toContainText('Relance automatique')
   await expect(p.locator('[data-test="parcel-decision-group"]')).toContainText('Décider du colis')
   await expect(parcel(p, 'HANDED_OVER')).toBeVisible()
   await expect(parcel(p, 'NOT_HANDED_OVER')).toBeVisible()
