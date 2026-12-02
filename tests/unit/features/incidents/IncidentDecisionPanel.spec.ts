@@ -317,7 +317,41 @@ describe('IncidentDecisionPanel : décision sur le colis', () => {
     expect(w.get('[data-test="incident-confirm"]').classes()).toContain('bg-danger')
     await w.get('[data-test="incident-note"]').setValue('jamais remis, voyageur joint')
     await w.get('[data-test="incident-confirm"]').trigger('click')
+    await w.get('[data-test="confirm"]').trigger('click')
     expect(w.emitted('parcel-decision')![0]).toEqual(['NOT_HANDED_OVER', 'jamais remis, voyageur joint'])
+  })
+
+  it('« Pas remis » : boîte de confirmation avant l’envoi, Annuler n’envoie rien', async () => {
+    const w = mountParcel()
+    await choose(w, 'PARCEL_NOT_HANDED_OVER')
+    await w.get('[data-test="incident-note"]').setValue('jamais remis, voyageur joint')
+    expect(w.find('[data-test="overlay"]').exists()).toBe(false)
+    await w.get('[data-test="incident-confirm"]').trigger('click')
+    expect(w.emitted('parcel-decision')).toBeUndefined()
+    const dialog = w.get('[data-test="overlay"]')
+    expect(dialog.text()).toContain('remboursé intégralement')
+    expect(dialog.text()).toContain('définitive')
+    expect(dialog.get('[data-test="cancel"]').text()).toBe('Annuler')
+    expect(dialog.get('[data-test="confirm"]').text()).toBe('Confirmer')
+    expect(dialog.text()).not.toMatch(/[–—]/)
+    // La touche ⏎ (submit) ne confirme pas à la place de la boîte.
+    ;(w.vm as unknown as { submit: () => void }).submit()
+    expect(w.emitted('parcel-decision')).toBeUndefined()
+    await dialog.get('[data-test="cancel"]').trigger('click')
+    expect(w.find('[data-test="overlay"]').exists()).toBe(false)
+    expect(w.emitted('parcel-decision')).toBeUndefined()
+    await w.get('[data-test="incident-confirm"]').trigger('click')
+    await w.get('[data-test="confirm"]').trigger('click')
+    expect(w.emitted('parcel-decision')).toHaveLength(1)
+    expect(w.find('[data-test="overlay"]').exists()).toBe(false)
+  })
+
+  it('« Remis » et « Livré » partent sans boîte de confirmation', async () => {
+    const w = mountParcel()
+    await w.get('[data-test="incident-note"]').setValue('remise vue')
+    await w.get('[data-test="incident-confirm"]').trigger('click')
+    expect(w.find('[data-test="overlay"]').exists()).toBe(false)
+    expect(w.emitted('parcel-decision')![0]).toEqual(['HANDED_OVER', 'remise vue'])
   })
 
   it('jamais choisi d’emblée : « Pas remis », même seul geste sur le colis', () => {

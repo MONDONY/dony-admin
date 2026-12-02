@@ -11,7 +11,7 @@ import {
   buildIncidentTimeline, disputeAmountLabel, disputeResolutionLabel, disputeSentence, incidentAge, incidentStatusMeta,
   relatedIncidentKey, relatedIncidentLabel, type Incident,
 } from '@/features/incidents/lib/incidentWorkbench'
-import { declarationPartyLabel, declarationStageLabel, declarationStatusLabel } from '@/features/incidents/lib/declarationLabels'
+import { declarationAuthorLabel, declarationStageLabel, declarationStatusLabel } from '@/features/incidents/lib/declarationLabels'
 import type { AdminDisputeDetail, IncidentContext } from '@/features/incidents/types/index'
 import { useAuthStore } from '@/stores/auth'
 import { bidRoute, gate, paymentsOfBidRoute, toHref, userRoute } from '@/lib/adminLinks'
@@ -113,7 +113,7 @@ const DECLARATION_TONE: Record<string, string> = {
 const declarations = computed(() => (fiche.value?.declarations ?? []).map((d) => ({
   id: d.id,
   stage: declarationStageLabel(d.stage),
-  party: declarationPartyLabel(d.declaredBy),
+  party: declarationAuthorLabel(d.declaredBy, d.disputeType),
   status: declarationStatusLabel(d.status),
   tone: DECLARATION_TONE[d.status] ?? 'text-text-muted',
   declaredAt: formatDateTime(d.createdAt),

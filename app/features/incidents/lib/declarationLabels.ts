@@ -32,3 +32,14 @@ const labelFrom = (table: Record<string, string>) => (value: string | null | und
 export const declarationStageLabel = labelFrom(STAGES)
 export const declarationPartyLabel = labelFrom(PARTIES)
 export const declarationStatusLabel = labelFrom(STATUSES)
+
+/** Litiges ouverts par la tâche planifiée faute de confirmation : aucune partie n'a rien déclaré. */
+const AUTOMATIC_DISPUTE_TYPES = new Set(['HANDOVER_UNCONFIRMED', 'DELIVERY_UNCONFIRMED'])
+
+/**
+ * Ligne « Déclarée par » d'une déclaration. Le back (#809) renseigne toujours `declaredBy` (SENDER par défaut pour la
+ * ligne qu'il crée seul à l'échéance) : le champ ne dit alors pas qui a déclaré, seulement à qui la question aurait été
+ * posée. Pour ces litiges de relance, aucune partie n'a déclaré, on le dit plutôt que d'accuser l'expéditeur.
+ */
+export const declarationAuthorLabel = (declaredBy: string | null | undefined, disputeType?: string | null): string =>
+  (disputeType && AUTOMATIC_DISPUTE_TYPES.has(disputeType) ? 'Relance automatique' : declarationPartyLabel(declaredBy))

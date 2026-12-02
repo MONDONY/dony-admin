@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  DECLARATION_DISPUTE_TYPE_LABELS, declarationPartyLabel, declarationStageLabel, declarationStatusLabel,
+  DECLARATION_DISPUTE_TYPE_LABELS, declarationAuthorLabel, declarationPartyLabel, declarationStageLabel, declarationStatusLabel,
 } from '@/features/incidents/lib/declarationLabels'
 
 describe('libellés des déclarations de remise et de livraison', () => {
@@ -19,6 +19,14 @@ describe('libellés des déclarations de remise et de livraison', () => {
     expect(declarationStageLabel('DELIVERY')).toBe('Livraison du colis')
     expect(declarationPartyLabel('SENDER')).toBe('Expéditeur')
     expect(declarationPartyLabel('TRAVELER')).toBe('Voyageur')
+  })
+
+  it('auteur : relance automatique pour les litiges de non-confirmation, sinon la partie', () => {
+    expect(declarationAuthorLabel('SENDER', 'HANDOVER_UNCONFIRMED')).toBe('Relance automatique')
+    expect(declarationAuthorLabel('SENDER', 'DELIVERY_UNCONFIRMED')).toBe('Relance automatique')
+    expect(declarationAuthorLabel('SENDER', 'HANDOVER_DENIED')).toBe('Expéditeur')
+    expect(declarationAuthorLabel('TRAVELER', null)).toBe('Voyageur')
+    expect(declarationAuthorLabel(null, undefined)).toBe('—')
   })
 
   it('chaque statut connu a son libellé', () => {

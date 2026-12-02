@@ -458,6 +458,10 @@ test('SUPER_ADMIN : « Colis pas remis » actif, remboursement annoncé, bouton 
   await expect(p.locator('[data-test="incident-confirm"]')).toHaveAttribute('data-tone', 'danger')
   await p.locator('[data-test="incident-note"]').fill('Colis jamais remis, confirmé par les deux parties')
   await p.locator('[data-test="incident-confirm"]').click()
+  // Définitif : rien n'est envoyé avant la confirmation explicite.
+  await expect(p.locator('[data-test="overlay"]')).toContainText('définitive')
+  expect(state.posted).toBeNull()
+  await p.locator('[data-test="overlay"] [data-test="confirm"]').click()
   await expect(p.locator('[data-test="incidents-done"]')).toContainText('annulé et l’expéditeur remboursé')
   expect(state.posted).toEqual({ decision: 'NOT_HANDED_OVER', note: 'Colis jamais remis, confirmé par les deux parties' })
 })
