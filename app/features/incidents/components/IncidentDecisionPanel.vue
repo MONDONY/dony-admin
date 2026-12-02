@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import ConfirmActionDialog from '@/components/ui/ConfirmActionDialog.vue'
 import KeyHint from '@/components/ui/KeyHint.vue'
 import GuaranteeFundForm from './GuaranteeFundForm.vue'
 import SplitResolutionForm from './SplitResolutionForm.vue'
@@ -36,6 +37,7 @@ const emit = defineEmits<{
 const auth = useAuthStore()
 const chosen = ref<IncidentAction | null>(null)
 const note = ref('')
+const notHandedOverOpen = ref(false)
 
 const canResolve = computed(() => auth.can('DISPUTE_RESOLVE'))
 /** Partager déplace de l'argent dans les deux sens : mêmes droits que la libération et le remboursement. */
@@ -112,13 +114,24 @@ const showForm = computed(() => !!props.incident && props.incident.todo && optio
 watch(() => [props.incident?.key, props.incident?.todo, fiche.value?.id], () => {
   chosen.value = defaultAction(actions.value)
   note.value = ''
+  notHandedOverOpen.value = false
 }, { immediate: true })
 // Les gestes se calculent après le chargement de la fiche (partage, droits) : garder un choix valide.
 watch(actions, (list) => { if (chosen.value && (!list.includes(chosen.value) || !isAllowed(chosen.value))) chosen.value = defaultAction(list) })
 
+/** « Colis pas remis » annule le colis et rembourse l'expéditeur sans retour possible : une confirmation de plus. */
+const needsConfirmation = (a: IncidentAction) => isParcelAction(a) && parcelDecisionOf(a) === 'NOT_HANDED_OVER'
 function onConfirm() {
   const a = chosen.value
-  if (!a || !canConfirm.value || !showForm.value) return
+  if (!a || !canConfirm.value || !showForm.value || notHandedOverOpen.value) return
+  if (needsConfirmation(a)) { notHandedOverOpen.value = true; return }
+  send(a)
+}
+function confirmNotHandedOver() {
+  notHandedOverOpen.value = false
+  if (chosen.value && canConfirm.value) send(chosen.value)
+}
+function send(a: IncidentAction) {
   const text = note.value.trim()
   if (a === 'NOSHOW_CONFIRM' || a === 'NOSHOW_REJECT') emit('decide-noshow', noShowDecisionOf(a), text)
   else if (isParcelAction(a)) emit('parcel-decision', parcelDecisionOf(a), text)
@@ -251,5 +264,11 @@ defineExpose({ pick, submit: onConfirm, canConfirm })
       v-else-if="error" data-test="incident-error" role="alert"
       class="m-4 rounded-btn border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger text-pretty"
     >{{ error }}</p>
+    <ConfirmActionDialog
+      :open="notHandedOverOpen" title="Colis pas remis"
+      message="Le colis sera annulé et l’expéditeur remboursé intégralement. Cette décision est définitive : elle ne peut pas être annulée ensuite."
+      confirm-label="Confirmer"
+      @confirm="confirmNotHandedOver" @cancel="notHandedOverOpen = false"
+    />
   </section>
 </template>
