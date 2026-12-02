@@ -232,6 +232,15 @@ describe('IncidentCase : remise et livraison confirmées', () => {
       .toContain('Confirmation automatique prévue le 29 nov. à 10:00')
   })
 
+  it('litige créé par la tâche planifiée : « Relance automatique », pas l’expéditeur', () => {
+    for (const disputeType of ['HANDOVER_UNCONFIRMED', 'DELIVERY_UNCONFIRMED']) {
+      const auto = [{ ...declarations[1]!, declaredBy: 'SENDER', status: 'CONTESTED', disputeType }]
+      const text = mountCase({ incident, detail: disputeDetail({ declarations: auto }) }).get('[data-test="declaration-row"]').text()
+      expect(text).toContain('Déclarée par : Relance automatique')
+      expect(text).not.toContain('Expéditeur')
+    }
+  })
+
   it('valeurs inconnues affichées brutes, sans planter', () => {
     const odd = [{ ...declarations[0]!, stage: 'PICKUP', status: 'LOST_IN_SPACE', declaredBy: 'RECIPIENT' }]
     const text = mountCase({ incident, detail: disputeDetail({ declarations: odd }) }).get('[data-test="declaration-row"]').text()
