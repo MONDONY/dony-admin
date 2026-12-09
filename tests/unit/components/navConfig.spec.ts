@@ -21,6 +21,14 @@ describe('navConfig', () => {
     expect(resolveActiveGroup('/dac7')?.id).toBe('money')
   })
 
+  it('« Affiches à vérifier » suit GP Pro dans Comptes, sous le droit GP_PRO_REVIEW', () => {
+    const e = ALL_NAV_ENTRIES.find(x => x.to === '/affiches')
+    expect(e?.permission).toBe('GP_PRO_REVIEW')
+    expect(e?.label).toBe('Affiches à vérifier')
+    const accounts = NAV_GROUPS.find(g => g.id === 'accounts')!.entries.map(x => x.to)
+    expect(accounts.indexOf('/affiches')).toBe(accounts.indexOf('/gp-pro') + 1)
+  })
+
   describe('resolveActiveEntry', () => {
     it('route exacte', () => {
       expect(resolveActiveEntry('/colis')?.to).toBe('/colis')

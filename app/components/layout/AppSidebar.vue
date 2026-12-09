@@ -7,6 +7,7 @@ import { useAuthStore, type AdminPermission } from '@/stores/auth'
 import { useNotificationsStore } from '@/stores/notifications'
 import { navBadges } from '@/features/notifications/lib/navBadges'
 import { useNavFinanceCounts } from '@/features/transactions/composables/useNavFinanceCounts'
+import { useNavVitrineCount } from '@/features/vitrine/composables/useVitrinePending'
 import NavItem from './NavItem.vue'
 import { HOME_ENTRY, NAV_GROUPS, resolveActiveEntry, type NavEntry } from './navConfig'
 import { useShortcutsHelp } from '@/composables/useShortcuts'
@@ -21,7 +22,9 @@ const can = (p: AdminPermission) => auth.can(p)
 const notifications = useNotificationsStore()
 // Pastille de Transactions : somme des quatre sections quand `finance/counts` répond.
 const financeCounts = useNavFinanceCounts(() => notifications.counts, () => auth.can('PAYMENT_VIEW'))
-const badges = computed(() => (notifications.unavailable ? {} : navBadges(notifications.counts, financeCounts.value)))
+// Pastille des affiches à vérifier : total de leur file, au même rythme.
+const vitrineCount = useNavVitrineCount(() => notifications.counts, () => auth.can('GP_PRO_REVIEW'))
+const badges = computed(() => (notifications.unavailable ? {} : navBadges(notifications.counts, financeCounts.value, vitrineCount.value)))
 const badgeProps = (to: string) => {
   const b = badges.value[to]
   return b ? { badge: b.count, badgeTone: b.tone } : {}

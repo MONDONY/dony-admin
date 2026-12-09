@@ -2,7 +2,7 @@ import {
   LayoutDashboard, Users, UserX, CreditCard, Package, AlertTriangle,
   Bell, MessageSquare, Ticket, ScrollText, Download, Flag, ShieldCheck, Megaphone, Settings,
   LifeBuoy, IdCard, Coins, Sparkles, BadgeCheck, Percent,
-  UsersRound, Wallet, Landmark, Activity, MessagesSquare, SlidersHorizontal, Clapperboard,
+  UsersRound, Wallet, Landmark, Activity, MessagesSquare, SlidersHorizontal, Clapperboard, ImageIcon,
 } from 'lucide-vue-next'
 import type { Component } from 'vue'
 import type { AdminPermission } from '@/stores/auth'
@@ -46,6 +46,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       { to: '/users', label: 'Utilisateurs', permission: 'USER_VIEW', icon: Users, shortcut: 'u' },
       { to: '/kyc', label: 'Vérifications d’identité', permission: 'USER_KYC', icon: IdCard, shortcut: 'k' },
       { to: '/gp-pro', label: 'GP Pro', permission: 'GP_PRO_REVIEW', icon: BadgeCheck },
+      { to: '/affiches', label: 'Affiches à vérifier', permission: 'GP_PRO_REVIEW', icon: ImageIcon },
       { to: '/users/rgpd', label: 'Demandes RGPD', permission: 'USER_GDPR_DELETE', icon: UserX },
     ],
   },
