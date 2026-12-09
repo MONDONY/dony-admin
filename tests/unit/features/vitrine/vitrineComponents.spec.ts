@@ -72,9 +72,11 @@ describe('VitrinePosterCase', () => {
     expect(w.emitted('approve')).toHaveLength(1)
   })
 
-  it('Refuser exige un motif parmi les cinq', async () => {
+  it('Refuser exige un motif parmi les quatre, sans « numéro de téléphone »', async () => {
     const w = mountCase()
-    expect(w.findAll('[data-test^="vitrine-reason-"]')).toHaveLength(5)
+    expect(w.findAll('[data-test^="vitrine-reason-"]')).toHaveLength(4)
+    expect(w.find('[data-test="vitrine-reason-PHONE_NUMBER"]').exists()).toBe(false)
+    expect(w.text()).not.toContain('Numéro de téléphone')
     const reject = w.get('[data-test="vitrine-reject"]')
     expect(reject.attributes('disabled')).toBeDefined()
     await reject.trigger('click')

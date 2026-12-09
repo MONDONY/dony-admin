@@ -6,8 +6,9 @@ import {
 const NOW = Date.parse('2026-12-09T12:00:00Z')
 
 describe('vitrine : motifs, cadrage et libellés', () => {
-  it('les cinq motifs du contrat, dans l’ordre de la maquette', () => {
-    expect(VITRINE_REJECT_REASONS.map((r) => r.value)).toEqual(['PHONE_NUMBER', 'LINK', 'INAPPROPRIATE', 'BLURRY', 'OTHER'])
+  it('quatre motifs proposés : un numéro de téléphone est permis sur l’affiche', () => {
+    expect(VITRINE_REJECT_REASONS.map((r) => r.value)).toEqual(['LINK', 'INAPPROPRIATE', 'BLURRY', 'OTHER'])
+    // Ancienne donnée refusée pour ce motif : le libellé reste lisible, mais n'est plus proposé.
     expect(rejectReasonLabel('PHONE_NUMBER')).toBe('Numéro de téléphone visible')
     expect(rejectReasonLabel('LINK')).toBe('Lien ou adresse de site')
     expect(rejectReasonLabel('INAPPROPRIATE')).toBe('Image choquante ou trompeuse')

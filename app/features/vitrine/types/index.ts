@@ -24,17 +24,24 @@ export interface AdminVitrinePosterRow {
   liveImageUrl?: string | null
 }
 
-/** Motifs de refus, dans l'ordre de la maquette ; le pro lit le libellé dans sa notification. */
-export const VITRINE_REJECT_REASONS: readonly { value: VitrineRejectReason; label: string }[] = [
-  { value: 'PHONE_NUMBER', label: 'Numéro de téléphone visible' },
-  { value: 'LINK', label: 'Lien ou adresse de site' },
-  { value: 'INAPPROPRIATE', label: 'Image choquante ou trompeuse' },
-  { value: 'BLURRY', label: 'Photo floue ou illisible' },
-  { value: 'OTHER', label: 'Autre motif' },
-]
+const REJECT_LABELS: Record<VitrineRejectReason, string> = {
+  PHONE_NUMBER: 'Numéro de téléphone visible',
+  LINK: 'Lien ou adresse de site',
+  INAPPROPRIATE: 'Image choquante ou trompeuse',
+  BLURRY: 'Photo floue ou illisible',
+  OTHER: 'Autre motif',
+}
+
+/**
+ * Motifs proposés à l'équipe ; le pro lit le libellé dans sa notification. Un numéro de
+ * téléphone est permis sur l'affiche (décision du 09/12) : `PHONE_NUMBER` n'est plus proposé,
+ * son libellé reste lisible pour une affiche déjà refusée avec ce motif.
+ */
+export const VITRINE_REJECT_REASONS: readonly { value: VitrineRejectReason; label: string }[] =
+  (['LINK', 'INAPPROPRIATE', 'BLURRY', 'OTHER'] as const).map((value) => ({ value, label: REJECT_LABELS[value] }))
 
 export function rejectReasonLabel(r: string): string {
-  return VITRINE_REJECT_REASONS.find((x) => x.value === r)?.label ?? r
+  return REJECT_LABELS[r as VitrineRejectReason] ?? r
 }
 
 export const VITRINE_UNAVAILABLE = 'Affiches indisponibles tant que le serveur n’est pas mis à jour.'
