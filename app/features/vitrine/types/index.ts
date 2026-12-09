@@ -47,9 +47,14 @@ export function rejectReasonLabel(r: string): string {
 export const VITRINE_UNAVAILABLE = 'Affiches indisponibles tant que le serveur n’est pas mis à jour.'
 export const VITRINE_ALREADY_HANDLED = 'Déjà traitée. La liste a été relue.'
 
-/** Bandeau du profil public : 390 × 110, l'image cadrée verticalement par `focalY`. */
+/**
+ * Bandeau du profil public dans l'app : 150 de haut sur la largeur de l'écran (390 pour un
+ * téléphone courant), l'image cadrée verticalement par `focalY`. La carte d'identité blanche
+ * du profil recouvre ses 44 px du bas : l'aperçu les voile pour montrer ce que voit un client.
+ */
 export const BANNER_WIDTH = 390
-export const BANNER_HEIGHT = 110
+export const BANNER_HEIGHT = 150
+export const BANNER_CARD_OVERLAP = 44
 
 /** `object-position` du bandeau : centré en largeur, `focalY` en hauteur (0,5 par défaut). */
 export function bannerObjectPosition(focalY: number | null | undefined): string {

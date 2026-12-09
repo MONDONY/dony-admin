@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  VITRINE_REJECT_REASONS, bannerObjectPosition, isAlreadyHandled, posterName, rejectReasonLabel, sentAgoLabel, sortPosters,
+  BANNER_CARD_OVERLAP, BANNER_HEIGHT, BANNER_WIDTH, VITRINE_REJECT_REASONS, bannerObjectPosition, isAlreadyHandled, posterName, rejectReasonLabel, sentAgoLabel, sortPosters,
 } from '@/features/vitrine/types/index'
 
 const NOW = Date.parse('2026-12-09T12:00:00Z')
@@ -15,6 +15,10 @@ describe('vitrine : motifs, cadrage et libellés', () => {
     expect(rejectReasonLabel('BLURRY')).toBe('Photo floue ou illisible')
     expect(rejectReasonLabel('OTHER')).toBe('Autre motif')
     for (const r of VITRINE_REJECT_REASONS) expect(r.label).not.toContain('—')
+  })
+
+  it('bandeau réel de l’app : 390 × 150, dont 44 px cachés par la carte du profil', () => {
+    expect([BANNER_WIDTH, BANNER_HEIGHT, BANNER_CARD_OVERLAP]).toEqual([390, 150, 44])
   })
 
   it('cadrage du bandeau : focalY 0 = haut, 1 = bas, 0,5 par défaut, borné', () => {

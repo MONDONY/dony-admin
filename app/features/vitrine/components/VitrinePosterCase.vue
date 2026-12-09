@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import {
-  BANNER_HEIGHT, BANNER_WIDTH, VITRINE_REJECT_REASONS, bannerObjectPosition, posterName, sentAgoLabel,
+  BANNER_CARD_OVERLAP, BANNER_HEIGHT, BANNER_WIDTH, VITRINE_REJECT_REASONS, bannerObjectPosition, posterName, sentAgoLabel,
 } from '@/features/vitrine/types/index'
 import type { AdminVitrinePosterRow, VitrineRejectReason } from '@/features/vitrine/types/index'
 
@@ -31,6 +31,7 @@ const person = computed(() => {
 })
 const sent = computed(() => sentAgoLabel(props.poster.submittedAt, props.now))
 const bannerStyle = { width: `${BANNER_WIDTH}px`, height: `${BANNER_HEIGHT}px` }
+const veilStyle = { height: `${BANNER_CARD_OVERLAP}px` }
 const objectPosition = computed(() => bannerObjectPosition(props.poster.focalY))
 
 function onReject() {
@@ -55,14 +56,16 @@ const btn = 'inline-flex h-11 items-center justify-center whitespace-nowrap roun
 
       <h3 class="mb-1.5 mt-5 text-sm font-semibold">Aperçu du bandeau</h3>
       <div
-        class="overflow-hidden rounded-card bg-surface-elevated outline outline-1 -outline-offset-1 outline-black/10"
+        class="relative overflow-hidden rounded-card bg-surface-elevated outline outline-1 -outline-offset-1 outline-black/10"
         :style="bannerStyle" data-test="vitrine-banner"
       >
         <img
           :src="poster.imageUrl" alt="" data-test="vitrine-banner-image"
           class="h-full w-full object-cover" :style="{ objectPosition }"
         >
+        <div class="absolute inset-x-0 bottom-0 bg-white/85" :style="veilStyle" data-test="vitrine-banner-veil" aria-hidden="true" />
       </div>
+      <p class="mt-1.5 text-xs text-text-muted" data-test="vitrine-banner-caption">La partie voilée est cachée par la carte du profil.</p>
 
       <h3 class="mb-1.5 mt-5 text-sm font-semibold">Affiche en ligne</h3>
       <img

@@ -55,8 +55,15 @@ describe('VitrinePosterCase', () => {
     expect(w.text()).toContain('Aperçu du bandeau')
     const banner = w.get('[data-test="vitrine-banner"]')
     expect(banner.attributes('style')).toContain('width: 390px')
-    expect(banner.attributes('style')).toContain('height: 110px')
-    expect(w.get('[data-test="vitrine-banner-image"]').attributes('style')).toContain('object-position: 50% 60%')
+    expect(banner.attributes('style')).toContain('height: 150px')
+    const image = w.get('[data-test="vitrine-banner-image"]')
+    expect(image.classes()).toContain('object-cover')
+    expect(image.attributes('style')).toContain('object-position: 50% 60%')
+    // La carte blanche du profil recouvre les 44 px du bas : voile blanc à 0,85, puis légende.
+    const veil = banner.get('[data-test="vitrine-banner-veil"]')
+    expect(veil.attributes('style')).toContain('height: 44px')
+    expect(veil.classes()).toEqual(expect.arrayContaining(['absolute', 'bottom-0', 'inset-x-0', 'bg-white/85']))
+    expect(w.get('[data-test="vitrine-banner-caption"]').text()).toBe('La partie voilée est cachée par la carte du profil.')
   })
 
   it('sans affiche en ligne : mention ; avec : l’affiche actuelle', () => {
