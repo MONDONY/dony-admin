@@ -40,6 +40,12 @@ describe('matchPages', () => {
     expect(matchPages('gp', only('USER_VIEW')).map(p => p.key)).not.toContain('gp-pro')
   })
 
+  it('trouve les affiches à vérifier, seulement avec GP_PRO_REVIEW', () => {
+    expect(matchPages('affiche', all).map(p => p.key)).toContain('vitrine-posters')
+    expect(matchPages('vitrine', all).map(p => p.key)).toContain('vitrine-posters')
+    expect(matchPages('affiche', only('USER_VIEW')).map(p => p.key)).not.toContain('vitrine-posters')
+  })
+
   it('trouve la déclaration DAC7, seulement avec DAC7_REPORT', () => {
     expect(matchPages('dac7', all).map(p => p.key)).toContain('dac7')
     expect(matchPages('impots', all).map(p => p.key)).toContain('dac7')

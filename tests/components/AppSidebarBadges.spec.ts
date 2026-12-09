@@ -11,6 +11,11 @@ vi.mock('@/features/notifications/services/notificationsService', () => ({
   },
 }))
 
+const vitrineMock = vi.fn()
+vi.mock('@/features/vitrine/services/vitrineService', () => ({
+  vitrineService: { listPending: (...a: unknown[]) => vitrineMock(...a) },
+}))
+
 import AppSidebar from '@/components/layout/AppSidebar.vue'
 import { useAuthStore } from '@/stores/auth'
 import { POLL_INTERVAL_MS } from '@/stores/notifications'
@@ -33,6 +38,8 @@ describe('AppSidebar : compteurs du menu', () => {
     setActivePinia(createPinia())
     useAuthStore().setSession('t', makeAdmin('SUPER_ADMIN'))
     countersMock.mockReset()
+    vitrineMock.mockReset()
+    vitrineMock.mockResolvedValue({ content: [], totalElements: 0 })
   })
   afterEach(() => {
     wrapper?.unmount()
@@ -83,6 +90,14 @@ describe('AppSidebar : compteurs du menu', () => {
     await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS)
     await flushPromises()
     expect(badgeOf('/signalements').text()).toContain('4')
+  })
+
+  it('Affiches à vérifier : le nombre d’affiches en attente', async () => {
+    countersMock.mockResolvedValue({ counts: {}, unreadCount: 0 })
+    vitrineMock.mockResolvedValue({ content: [{}], totalElements: 3 })
+    await mountSidebar()
+    expect(vitrineMock).toHaveBeenCalledWith(0, 1)
+    expect(badgeOf('/affiches').text()).toContain('3')
   })
 
   it('ancien back : aucun badge', async () => {

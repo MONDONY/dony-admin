@@ -33,9 +33,10 @@ function financeTotal(f: FinanceCounts): number | null {
  * Badge par route ; absent quand le total est nul ou que les clés manquent (pas de permission).
  * `finance` (`GET /admin/finance/counts`) : quand il répond, la pastille de `/transactions` est la
  * somme de ses quatre sections ; `null` (ancien back, pas encore chargé) ou réponse incomplète =
- * clés actuelles.
+ * clés actuelles. `vitrine` : affiches de vitrine en attente (`/admin/vitrine/posters`, que les
+ * compteurs du back ne portent pas) ; `null` = pas de nombre, pas de pastille.
  */
-export function navBadges(counts: NotificationCounts, finance: FinanceCounts | null = null): Record<string, NavBadge> {
+export function navBadges(counts: NotificationCounts, finance: FinanceCounts | null = null, vitrine: number | null = null): Record<string, NavBadge> {
   const out: Record<string, NavBadge> = {}
   for (const { to, keys, dangerKeys } of NAV_COUNTERS) {
     const fromFinance = to === '/transactions' && finance ? financeTotal(finance) : null
@@ -44,5 +45,6 @@ export function navBadges(counts: NotificationCounts, finance: FinanceCounts | n
     const tone: BadgeTone = dangerKeys.some((k) => (counts[k] ?? 0) > 0) ? 'danger' : 'neutral'
     out[to] = { count, label: badgeLabel(count), tone }
   }
+  if (vitrine !== null && vitrine > 0) out['/affiches'] = { count: vitrine, label: badgeLabel(vitrine), tone: 'neutral' }
   return out
 }

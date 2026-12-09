@@ -113,6 +113,12 @@ describe('navBadges', () => {
     // Les autres entrées ne bougent pas.
     expect(navBadges({ reports: 2 }, finance)['/signalements']?.count).toBe(2)
   })
+  it('Affiches à vérifier : le nombre d’affiches en attente, neutre ; rien à 0 ou sans nombre', () => {
+    expect(navBadges({}, null, 3)['/affiches']).toEqual({ count: 3, label: '3', tone: 'neutral' })
+    expect(navBadges({}, null, 0)['/affiches']).toBeUndefined()
+    expect(navBadges({}, null, null)['/affiches']).toBeUndefined()
+    expect(navBadges({})['/affiches']).toBeUndefined()
+  })
 
   it('Transactions : réponse finance/counts incomplète ou non numérique => jamais NaN, repli sur les clés actuelles', () => {
     const finance = { payments: 4, mobileMoney: 2, soldes: 3, chargebacks: 1, details: { paymentsAttention: 4, mobileMoneyAttention: 2, walletRefundsPending: 2, cashCommissionsAttention: 1, chargebacksOpen: 1 } }
