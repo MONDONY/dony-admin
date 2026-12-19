@@ -99,6 +99,24 @@ describe('/colis, onglet Demandes', () => {
     expect(bids.listBids).toHaveBeenCalledTimes(1)
   })
 
+  it('onglet Annonces : bouton « Exporter en CSV » des annonces', async () => {
+    query = { tab: 'announcements' }
+    const w = await mountPage()
+    expect(w.find('[data-test="export-csv-announcements"]').exists()).toBe(true)
+    expect(w.find('[data-test="export-csv-package-requests"]').exists()).toBe(false)
+  })
+
+  it('onglet Demandes : bouton « Exporter en CSV » des demandes, absent sans EXPORT_RUN', async () => {
+    query = { tab: 'demandes' }
+    const w = await mountPage()
+    expect(w.find('[data-test="export-csv-package-requests"]').exists()).toBe(true)
+    expect(w.find('[data-test="export-csv-announcements"]').exists()).toBe(false)
+
+    seedAuth('ADMIN', { EXPORT_RUN: false })
+    const sans = await mountPage()
+    expect(sans.find('[data-test="export-csv-package-requests"]').exists()).toBe(false)
+  })
+
   it('ancien back : mention « indisponible », pas d’erreur rouge', async () => {
     query = { tab: 'demandes' }
     svc.list.mockRejectedValue(Object.assign(new Error('404'), { statusCode: 404, data: {} }))
