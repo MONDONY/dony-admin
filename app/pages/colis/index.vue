@@ -21,6 +21,7 @@ import PackageRequestsTable from '@/features/package-requests/components/Package
 import PackageRequestDetailPanel from '@/features/package-requests/components/PackageRequestDetailPanel.vue'
 import { usePackageRequests } from '@/features/package-requests/composables/usePackageRequests'
 import { usePackageRequestDetail, PACKAGE_REQUESTS_UNAVAILABLE } from '@/features/package-requests/composables/usePackageRequestDetail'
+import ExportCsvButton from '@/features/exports/components/ExportCsvButton.vue'
 import TabBar, { type TabItem } from '@/components/ui/TabBar.vue'
 import { useUrlFilters } from '@/composables/useUrlFilters'
 import { useAuthStore } from '@/stores/auth'
@@ -413,8 +414,9 @@ watch(() => [route.query?.tab, route.query?.open, route.query?.announcement] as 
           class="mb-3 rounded-btn border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger"
         >{{ pr.error.value }}</p>
         <PackageRequestsTable :requests="pr.requests.value" :loading="pr.isLoading.value" @select="openRequest" />
-        <div class="mt-4">
+        <div class="mt-4 flex flex-wrap items-start justify-between gap-3">
           <PaginationControls :page="pr.currentPage.value" :total-pages="pr.totalPages.value" @change="pr.goToPage" />
+          <ExportCsvButton type="package-requests" />
         </div>
       </template>
 
@@ -462,8 +464,9 @@ watch(() => [route.query?.tab, route.query?.open, route.query?.announcement] as 
         :announcements="anns" :loading="annLoading" :error="annError" :busy="annBusy"
         @remove="removeAnnouncement" @restore="restoreAnnouncement"
       />
-      <div class="mt-4">
+      <div class="mt-4 flex flex-wrap items-start justify-between gap-3">
         <PaginationControls :page="annPage" :total-pages="annTotalPages" @change="goToAnnPage" />
+        <ExportCsvButton type="announcements" />
       </div>
     </template>
   </div>
