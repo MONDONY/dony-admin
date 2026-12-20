@@ -18,7 +18,7 @@ describe('useExports', () => {
     const e = useExports()
     e.filters.type = 'transactions'
     await e.run()
-    expect(svc.fetchBlob).toHaveBeenCalledWith({ type: 'transactions', from: null, to: null })
+    expect(svc.fetchBlob).toHaveBeenCalledWith({ type: 'transactions', from: null, to: null, status: null })
     expect(dl).toHaveBeenCalledTimes(1)
     expect(dl.mock.calls[0][1]).toContain('transactions')
     expect(dl.mock.calls[0][1]).toMatch(/\.csv$/)
@@ -30,7 +30,7 @@ describe('useExports', () => {
     e.filters.from = '2026-12-01'
     e.filters.to = '2026-12-31'
     await e.run()
-    expect(svc.fetchBlob).toHaveBeenCalledWith({ type, from: '2026-12-01', to: '2026-12-31' })
+    expect(svc.fetchBlob).toHaveBeenCalledWith({ type, from: '2026-12-01', to: '2026-12-31', status: null })
     expect(dl.mock.calls[0][1]).toBe(`export-${type}-2026-12-01_2026-12-31.csv`)
   })
 
@@ -38,6 +38,15 @@ describe('useExports', () => {
     const values = EXPORT_TYPES.map(t => t.value)
     expect(values).toEqual(expect.arrayContaining(['announcements', 'package-requests']))
     expect(EXPORT_TYPES.find(t => t.value === 'package-requests')?.label).toBe('Demandes d\'envoi')
+  })
+
+  it('changer de type remet le statut sur « tous »', async () => {
+    const e = useExports()
+    e.filters.type = 'announcements'
+    e.filters.status = 'COMPLETED'
+    e.filters.type = 'package-requests'
+    await Promise.resolve()
+    expect(e.filters.status).toBeNull()
   })
 
   it('toggles isLoading around the run', async () => {

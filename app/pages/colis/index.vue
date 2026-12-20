@@ -21,7 +21,7 @@ import PackageRequestsTable from '@/features/package-requests/components/Package
 import PackageRequestDetailPanel from '@/features/package-requests/components/PackageRequestDetailPanel.vue'
 import { usePackageRequests } from '@/features/package-requests/composables/usePackageRequests'
 import { usePackageRequestDetail, PACKAGE_REQUESTS_UNAVAILABLE } from '@/features/package-requests/composables/usePackageRequestDetail'
-import ExportCsvButton from '@/features/exports/components/ExportCsvButton.vue'
+import ExportCsvBar from '@/features/exports/components/ExportCsvBar.vue'
 import TabBar, { type TabItem } from '@/components/ui/TabBar.vue'
 import { useUrlFilters } from '@/composables/useUrlFilters'
 import { useAuthStore } from '@/stores/auth'
@@ -402,6 +402,9 @@ watch(() => [route.query?.tab, route.query?.open, route.query?.announcement] as 
         class="rounded-card border border-border bg-surface-elevated px-4 py-6 text-center text-sm text-text-muted"
       >{{ PACKAGE_REQUESTS_UNAVAILABLE }}</p>
       <template v-else>
+        <div class="mb-3 flex justify-end">
+          <ExportCsvBar type="package-requests" />
+        </div>
         <PackageRequestFilters
           :filters="pr.filters"
           @update:status="pr.setStatus"
@@ -414,9 +417,8 @@ watch(() => [route.query?.tab, route.query?.open, route.query?.announcement] as 
           class="mb-3 rounded-btn border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger"
         >{{ pr.error.value }}</p>
         <PackageRequestsTable :requests="pr.requests.value" :loading="pr.isLoading.value" @select="openRequest" />
-        <div class="mt-4 flex flex-wrap items-start justify-between gap-3">
+        <div class="mt-4">
           <PaginationControls :page="pr.currentPage.value" :total-pages="pr.totalPages.value" @change="pr.goToPage" />
-          <ExportCsvButton type="package-requests" />
         </div>
       </template>
 
@@ -449,6 +451,9 @@ watch(() => [route.query?.tab, route.query?.open, route.query?.announcement] as 
     </template>
 
     <template v-else>
+      <div class="mb-3 flex justify-end">
+        <ExportCsvBar type="announcements" />
+      </div>
       <div
         v-if="annFocusId" data-test="announcement-focus" role="status"
         class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-card border border-primary/30 bg-primary/5 px-4 py-2 text-sm"
@@ -464,9 +469,8 @@ watch(() => [route.query?.tab, route.query?.open, route.query?.announcement] as 
         :announcements="anns" :loading="annLoading" :error="annError" :busy="annBusy"
         @remove="removeAnnouncement" @restore="restoreAnnouncement"
       />
-      <div class="mt-4 flex flex-wrap items-start justify-between gap-3">
+      <div class="mt-4">
         <PaginationControls :page="annPage" :total-pages="annTotalPages" @change="goToAnnPage" />
-        <ExportCsvButton type="announcements" />
       </div>
     </template>
   </div>
