@@ -25,7 +25,8 @@ export interface FeeExample {
   after: number
 }
 
-const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
+/** Centimes, demi arrondi vers le haut comme le back : `toPrecision` efface le bruit binaire (9,405 donne 9,41). */
+const round2 = (n: number) => Math.round(Number((n * 100).toPrecision(12))) / 100
 
 /** Aucune grille en vigueur : le taux unique du réglage `commission_rate`, sans minimum. */
 export function flatGrid(rate: number): FeeGrid {

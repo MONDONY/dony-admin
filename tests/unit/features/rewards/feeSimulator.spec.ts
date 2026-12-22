@@ -87,6 +87,14 @@ describe('arrondis du back (taux effectif à 6 décimales, remise sur le prix à
   })
 })
 
+describe('arrondi au centime', () => {
+  it('un demi-centime exact monte, comme le back', () => {
+    const grid = { tiers: [{ fromEur: 0, rate: 0.05 }, { fromEur: 150, rate: 0.04 }], minimumEur: 1 }
+    expect(feeBeforeDiscount(200, grid)).toBe(9.5)
+    expect(feeAfterDiscount(200, grid, 1, 'fee')).toBe(9.41)
+  })
+})
+
 describe('simulateExamples', () => {
   it('trois colis à 20, 50 et 200 €', () => {
     expect([...EXAMPLE_NETS]).toEqual([20, 50, 200])
