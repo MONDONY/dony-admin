@@ -1,4 +1,5 @@
 import { parseDecimalInput } from '@/features/commission-grid/utils/grid'
+import { simulateExamples, type FeeGrid } from '@/features/rewards/lib/feeSimulator'
 import type { RewardField, RewardSettingsInput } from '@/features/rewards/types/index'
 
 /** Saisies en texte brut : un champ vide ou à moitié tapé ne doit pas devenir 0. */
@@ -96,13 +97,24 @@ export function isDraftDirty(d: RewardDraft, saved: RewardSettingsInput): boolea
       'monthlyBudgetEur', 'budgetAlertPercent'] as const).some(k => num(d[k]) !== num(a[k]))
 }
 
+/** Pourcentage entier dans les bornes du back : 1 à 100 sur les frais, 1 à 20 sur le prix. */
+export function isPercentInBounds(raw: string, feeDiscountEnabled: boolean): boolean {
+  const n = parseDecimalInput(raw)
+  return n !== null && isInt(n) && n >= 1 && n <= (feeDiscountEnabled ? 100 : MAX_PERCENT_ON_PRICE)
+}
+
 /**
- * Filleuls factices : une remise de 100 % sur les frais du filleul ne lui coûte rien, et le parrain
- * touche son solde. Avertissement seulement, jamais un blocage.
+ * Filleuls factices : si la remise du filleul efface les frais d'un colis d'exemple (dans un sens
+ * comme dans l'autre) pendant que le parrain touche 5 € ou plus, un faux filleul ne coûte rien et
+ * fait gagner du solde. Avertissement seulement, jamais un blocage. Sans grille lisible, seul le cas
+ * certain (100 % sur les frais) est signalé.
  */
-export function refereeDiscountErasesFee(d: RewardDraft): boolean {
-  const welcome = parseDecimalInput(d.welcomePercent)
+export function refereeDiscountErasesFee(d: RewardDraft, grid: FeeGrid | null): boolean {
   const wallet = parseDecimalInput(d.walletAmount)
-  return d.feeDiscountEnabled && welcome !== null && welcome >= 100
-    && wallet !== null && wallet >= FAKE_REFEREE_WALLET_THRESHOLD
+  if (wallet === null || wallet < FAKE_REFEREE_WALLET_THRESHOLD) return false
+  if (!isPercentInBounds(d.welcomePercent, d.feeDiscountEnabled)) return false
+  const welcome = parseDecimalInput(d.welcomePercent) as number
+  if (!grid) return d.feeDiscountEnabled && welcome >= 100
+  const mode = d.feeDiscountEnabled ? 'fee' : 'price'
+  return simulateExamples(grid, welcome, mode).some(r => r.after === 0)
 }

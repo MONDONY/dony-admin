@@ -10,6 +10,7 @@ defineProps<{
   error?: string
   unit?: string
   hint?: string
+  disabled?: boolean
 }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 </script>
@@ -21,8 +22,8 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
       <span class="mt-1 flex items-center gap-2">
         <input
           :value="modelValue" :data-test="testId" type="text" inputmode="decimal" autocomplete="off"
-          :aria-invalid="error ? 'true' : undefined"
-          class="w-full rounded-btn border bg-bg p-2 text-sm font-normal tabular-nums"
+          :aria-invalid="error ? 'true' : undefined" :disabled="disabled"
+          class="w-full rounded-btn border bg-bg p-2 text-sm font-normal tabular-nums disabled:opacity-60"
           :class="error ? 'border-danger' : 'border-border'"
           @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
         >

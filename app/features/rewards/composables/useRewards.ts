@@ -1,9 +1,9 @@
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { rewardsService } from '@/features/rewards/services/rewardsService'
-import { REWARDS_UNAVAILABLE } from '@/features/rewards/types/index'
+import { REWARDS_UNAVAILABLE, REWARD_FIELD_LABELS } from '@/features/rewards/types/index'
 import type { RewardField, RewardSettings, RewardStats } from '@/features/rewards/types/index'
 import {
-  draftFromSettings, draftToInput, isDraftDirty, refereeDiscountErasesFee, validateDraft,
+  draftFromSettings, draftToInput, isDraftDirty, validateDraft,
   type RewardDraft,
 } from '@/features/rewards/lib/settingsForm'
 import { extractProblemMessage } from '@/lib/problemDetail'
@@ -13,6 +13,11 @@ const FIELDS: readonly RewardField[] = [
   'walletAmount', 'discountPercent', 'welcomePercent', 'codeValidityMonths',
   'maxRewardedReferees', 'monthlyBudgetEur', 'budgetAlertPercent',
 ]
+
+/** Le détail du back nomme le champ en camelCase (« le champ discountPercent ») : on met son libellé. */
+function frenchField(field: RewardField, detail: string): string {
+  return detail.split(field).join(`« ${REWARD_FIELD_LABELS[field]} »`)
+}
 
 /**
  * État de la page Récompenses : réglages enregistrés, brouillon du formulaire, suivi du mois.
@@ -40,10 +45,12 @@ export function useRewards() {
   const dirty = computed(() => saved.value !== null && isDraftDirty(draft.value, saved.value))
   const canSave = computed(() =>
     loaded.value && dirty.value && !saving.value && Object.keys(errors.value).length === 0)
-  const fakeRefereeWarning = computed(() => refereeDiscountErasesFee(draft.value))
 
-  // Toucher au formulaire efface l'erreur que le serveur avait posée sur un champ.
-  watch(draft, () => { serverFieldErrors.value = {} }, { deep: true })
+  // Toucher au formulaire efface l'erreur posée par le serveur sur un champ et le message de succès.
+  watch(draft, () => {
+    serverFieldErrors.value = {}
+    message.value = null
+  }, { deep: true })
 
   async function loadStats() {
     statsError.value = null
@@ -88,6 +95,9 @@ export function useRewards() {
       const res = await rewardsService.updateSettings(draftToInput(draft.value))
       saved.value = res
       draft.value = draftFromSettings(res)
+      // Le remplacement du brouillon déclenche l'observateur ci-dessus au prochain tick : le message
+      // ne doit être posé qu'après, sinon il serait effacé aussitôt.
+      await nextTick()
       message.value = 'Réglages enregistrés.'
       await loadStats()
       return true
@@ -97,7 +107,7 @@ export function useRewards() {
       if (isEndpointMissing(e)) {
         error.value = REWARDS_UNAVAILABLE
       } else if (field && FIELDS.includes(field)) {
-        serverFieldErrors.value = { [field]: extractProblemMessage(e, 'Valeur refusée') }
+        serverFieldErrors.value = { [field]: frenchField(field, extractProblemMessage(e, 'Valeur refusée')) }
       } else {
         error.value = extractProblemMessage(e, 'Enregistrement impossible')
       }
@@ -109,7 +119,7 @@ export function useRewards() {
 
   return {
     saved, draft, stats, loaded, isLoading, saving, unavailable, error, message, statsError, statsUnavailable,
-    serverFieldErrors, errors, dirty, canSave, fakeRefereeWarning, unavailableMessage: REWARDS_UNAVAILABLE,
+    serverFieldErrors, errors, dirty, canSave, unavailableMessage: REWARDS_UNAVAILABLE,
     load, save, setMode,
   }
 }

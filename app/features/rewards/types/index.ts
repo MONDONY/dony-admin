@@ -47,3 +47,25 @@ export type RewardField =
   | 'maxRewardedReferees' | 'monthlyBudgetEur' | 'budgetAlertPercent'
 
 export const REWARDS_UNAVAILABLE = 'Pas encore disponible sur ce serveur'
+
+/** Libellé français de chaque champ, pour dire « Réduction du parrain » et non `discountPercent`. */
+export const REWARD_FIELD_LABELS: Record<RewardField, string> = {
+  walletAmount: 'Solde offert',
+  discountPercent: 'Réduction du parrain',
+  welcomePercent: 'Réduction du filleul',
+  codeValidityMonths: 'Validité des codes',
+  maxRewardedReferees: 'Filleuls récompensés au maximum',
+  monthlyBudgetEur: 'Budget maximum',
+  budgetAlertPercent: 'Seuil d’alerte',
+}
+
+/** Onglet de la page où vit chaque champ. */
+export const REWARD_FIELD_TABS: Record<RewardField, 'parrainage' | 'budget'> = {
+  walletAmount: 'parrainage',
+  discountPercent: 'parrainage',
+  welcomePercent: 'parrainage',
+  codeValidityMonths: 'parrainage',
+  maxRewardedReferees: 'parrainage',
+  monthlyBudgetEur: 'budget',
+  budgetAlertPercent: 'budget',
+}

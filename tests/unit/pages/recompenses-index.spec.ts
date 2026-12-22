@@ -139,7 +139,7 @@ describe('/recompenses', () => {
     expect(w.find('[data-test="rewards-message"]').text()).toBe('Réglages enregistrés.')
   })
 
-  it('422 : l’erreur du serveur s’affiche sur le champ désigné, même depuis l’autre onglet', async () => {
+  it('422 sur un champ de l’autre onglet : bandeau en français sur l’onglet courant, pas de lien', async () => {
     rewards.updateSettings.mockRejectedValue(httpError(422, {
       field: 'budgetAlertPercent', detail: 'Valeur invalide pour le champ budgetAlertPercent. Valeurs admises : [1, 100].',
     }))
@@ -147,11 +147,68 @@ describe('/recompenses', () => {
     await w.find('[data-test="rewards-wallet-amount"]').setValue('6')
     await w.find('[data-test="rewards-save"]').trigger('click')
     await flushPromises()
-    // Le champ fautif est dans l'autre onglet : un bandeau le dit, avec un lien pour y aller.
-    expect(w.find('[data-test="rewards-field-error-banner"]').text()).toContain('Valeurs admises')
+    const banner = w.find('[data-test="rewards-field-error-banner"]')
+    expect(banner.text()).toContain('Seuil d’alerte')
+    expect(banner.text()).toContain('Valeurs admises')
+    expect(banner.text()).not.toContain('budgetAlertPercent')
+    expect(banner.text()).toContain('Budget et suivi')
+    expect(banner.find('a, button').exists()).toBe(false)
+    // Une fois sur le bon onglet, l'erreur est sous le champ et le bandeau disparaît.
     await w.find('[data-test="rewards-tab-budget"]').trigger('click')
     await flushPromises()
     expect(w.find('[data-test="rewards-error-budgetAlertPercent"]').text()).toContain('Valeurs admises')
+    expect(w.find('[data-test="rewards-field-error-banner"]').exists()).toBe(false)
+  })
+
+  it('422 sur un champ de l’onglet courant : sous le champ seulement, pas de bandeau', async () => {
+    rewards.updateSettings.mockRejectedValue(httpError(422, {
+      field: 'walletAmount', detail: 'Valeur invalide pour le champ walletAmount. Valeurs admises : [0.50, 50].',
+    }))
+    const w = await mountPage()
+    await w.find('[data-test="rewards-wallet-amount"]').setValue('6')
+    await w.find('[data-test="rewards-save"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-test="rewards-error-walletAmount"]').text()).toContain('Solde offert')
+    expect(w.find('[data-test="rewards-field-error-banner"]').exists()).toBe(false)
+  })
+
+  it('un second clic sur Enregistrer pendant l’envoi n’envoie rien de plus, et les champs sont gelés', async () => {
+    let finish!: () => void
+    rewards.updateSettings.mockReturnValue(new Promise((resolve) => { finish = () => resolve({ ...SETTINGS, walletAmount: 6 }) }))
+    const w = await mountPage()
+    await w.find('[data-test="rewards-wallet-amount"]').setValue('6')
+    await w.find('[data-test="rewards-save"]').trigger('click')
+    await w.find('[data-test="rewards-save"]').trigger('click')
+    expect(rewards.updateSettings).toHaveBeenCalledTimes(1)
+    expect(w.find('[data-test="rewards-save"]').text()).toBe('Enregistrement…')
+    expect(w.find('[data-test="rewards-wallet-amount"]').attributes('disabled')).toBeDefined()
+    finish()
+    await flushPromises()
+    expect(w.find('[data-test="rewards-wallet-amount"]').attributes('disabled')).toBeUndefined()
+    expect(w.find('[data-test="rewards-message"]').exists()).toBe(true)
+    await w.find('[data-test="rewards-wallet-amount"]').setValue('7')
+    expect(w.find('[data-test="rewards-message"]').exists()).toBe(false)
+  })
+
+  it('erreur de lecture (hors 404) : bouton Réessayer qui relit les réglages', async () => {
+    rewards.getSettings.mockRejectedValueOnce(httpError(500, { detail: 'Panne' }))
+    const w = await mountPage()
+    expect(w.find('[data-test="rewards-error"]').text()).toBe('Panne')
+    await w.find('[data-test="rewards-retry"]').trigger('click')
+    await flushPromises()
+    expect(rewards.getSettings).toHaveBeenCalledTimes(2)
+    expect(w.find('[data-test="rewards-error"]').exists()).toBe(false)
+    expect(w.find('[data-test="rewards-wallet-amount"]').exists()).toBe(true)
+  })
+
+  it('pas de bouton Réessayer quand la page est chargée (erreur d’enregistrement)', async () => {
+    rewards.updateSettings.mockRejectedValue(httpError(500, { detail: 'Refusé' }))
+    const w = await mountPage()
+    await w.find('[data-test="rewards-wallet-amount"]').setValue('6')
+    await w.find('[data-test="rewards-save"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-test="rewards-error"]').text()).toBe('Refusé')
+    expect(w.find('[data-test="rewards-retry"]').exists()).toBe(false)
   })
 
   it('changer le sens des remises : confirmation, puis brouillon changé sans rien envoyer', async () => {

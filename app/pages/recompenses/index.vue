@@ -5,7 +5,8 @@ import BudgetStats from '@/features/rewards/components/BudgetStats.vue'
 import ReferralSettingsForm from '@/features/rewards/components/ReferralSettingsForm.vue'
 import { useFeeGrid } from '@/features/rewards/composables/useFeeGrid'
 import { useRewards } from '@/features/rewards/composables/useRewards'
-import { REWARDS_UNAVAILABLE } from '@/features/rewards/types/index'
+import { refereeDiscountErasesFee } from '@/features/rewards/lib/settingsForm'
+import { REWARDS_UNAVAILABLE, REWARD_FIELD_TABS } from '@/features/rewards/types/index'
 import type { RewardField } from '@/features/rewards/types/index'
 
 definePageMeta({
@@ -50,7 +51,18 @@ onMounted(() => {
 const fieldErrors = computed<Partial<Record<RewardField, string>>>(() => ({
   ...rewards.errors.value, ...rewards.serverFieldErrors.value,
 }))
-const serverError = computed(() => Object.values(rewards.serverFieldErrors.value)[0] ?? null)
+/**
+ * Bandeau seulement quand le champ refusé par le serveur est dans l'AUTRE onglet : sur le bon
+ * onglet, l'erreur est déjà sous le champ.
+ */
+const serverError = computed(() => {
+  const [field, message] = Object.entries(rewards.serverFieldErrors.value)[0] ?? []
+  const fieldTab = REWARD_FIELD_TABS[field as RewardField]
+  if (!field || !message || fieldTab === tab.value) return null
+  return `${message} (onglet ${TABS.find(t => t.id === fieldTab)?.label})`
+})
+
+const fakeRefereeWarning = computed(() => refereeDiscountErasesFee(rewards.draft.value, feeGrid.grid.value))
 
 function onChange(field: RewardField, value: string) {
   rewards.draft.value[field] = value
@@ -88,6 +100,11 @@ function onChange(field: RewardField, value: string) {
         v-if="rewards.error.value" data-test="rewards-error" role="alert"
         class="mb-3 rounded-btn border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger"
       >{{ rewards.error.value }}</p>
+      <button
+        v-if="rewards.error.value && !rewards.loaded.value && !rewards.isLoading.value" type="button" data-test="rewards-retry"
+        class="mb-3 rounded-btn border border-border px-4 py-2 text-sm hover:bg-surface-elevated"
+        @click="rewards.load()"
+      >Réessayer</button>
       <p
         v-if="serverError" data-test="rewards-field-error-banner" role="alert"
         class="mb-3 rounded-btn border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger"
@@ -98,13 +115,13 @@ function onChange(field: RewardField, value: string) {
         <ReferralSettingsForm
           v-if="tab === 'parrainage'"
           :draft="rewards.draft.value" :errors="fieldErrors" :grid="feeGrid.grid.value" :grid-label="feeGrid.label.value"
-          :fake-referee-warning="rewards.fakeRefereeWarning.value"
+          :fake-referee-warning="fakeRefereeWarning" :disabled="rewards.saving.value"
           @change="onChange" @set-mode="rewards.setMode"
         />
         <BudgetStats
           v-else
           :draft="rewards.draft.value" :errors="fieldErrors" :stats="rewards.stats.value"
-          :stats-error="rewards.statsError.value" :stats-unavailable="rewards.statsUnavailable.value"
+          :stats-error="rewards.statsError.value" :stats-unavailable="rewards.statsUnavailable.value" :disabled="rewards.saving.value"
           @change="onChange"
         />
       </template>

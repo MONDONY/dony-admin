@@ -4,6 +4,7 @@ import ConfirmActionDialog from '@/components/ui/ConfirmActionDialog.vue'
 import DiscountExample from '@/features/rewards/components/DiscountExample.vue'
 import RewardField from '@/features/rewards/components/RewardField.vue'
 import { parseDecimalInput } from '@/features/commission-grid/utils/grid'
+import { isPercentInBounds } from '@/features/rewards/lib/settingsForm'
 import type { FeeGrid } from '@/features/rewards/lib/feeSimulator'
 import type { RewardDraft } from '@/features/rewards/lib/settingsForm'
 import type { RewardField as Field } from '@/features/rewards/types/index'
@@ -20,6 +21,8 @@ const props = defineProps<{
   grid: FeeGrid | null
   gridLabel?: string
   fakeRefereeWarning: boolean
+  /** Enregistrement en cours : tous les champs sont gelés. */
+  disabled?: boolean
 }>()
 const emit = defineEmits<{ change: [field: Field, value: string]; 'set-mode': [feeDiscountEnabled: boolean] }>()
 
@@ -45,6 +48,8 @@ function cancelMode() {
 
 const mode = (d: RewardDraft) => (d.feeDiscountEnabled ? 'fee' : 'price')
 const percent = (raw: string) => parseDecimalInput(raw) ?? Number.NaN
+/** L'exemple n'est montré que pour un pourcentage que le back accepterait. */
+const showExample = (raw: string) => props.grid !== null && isPercentInBounds(raw, props.draft.feeDiscountEnabled)
 </script>
 
 <template>
@@ -54,14 +59,14 @@ const percent = (raw: string) => parseDecimalInput(raw) ?? Number.NaN
       <div :key="radioKey" class="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
         <label class="flex items-center gap-2">
           <input
-            type="radio" name="rewards-mode" data-test="rewards-mode-fee" :checked="draft.feeDiscountEnabled"
+            type="radio" name="rewards-mode" data-test="rewards-mode-fee" :checked="draft.feeDiscountEnabled" :disabled="disabled"
             @change="askMode(true)"
           >
           Sur les frais Yadony
         </label>
         <label class="flex items-center gap-2">
           <input
-            type="radio" name="rewards-mode" data-test="rewards-mode-price" :checked="!draft.feeDiscountEnabled"
+            type="radio" name="rewards-mode" data-test="rewards-mode-price" :checked="!draft.feeDiscountEnabled" :disabled="disabled"
             @change="askMode(false)"
           >
           Sur le prix de l’envoi (ancien)
@@ -78,17 +83,17 @@ const percent = (raw: string) => parseDecimalInput(raw) ?? Number.NaN
         <div>
           <RewardField
             field="discountPercent" test-id="rewards-discount-percent" label="Réduction du parrain" unit="%"
-            :model-value="draft.discountPercent" :error="errors.discountPercent"
+            :model-value="draft.discountPercent" :error="errors.discountPercent" :disabled="disabled"
             @update:model-value="emit('change', 'discountPercent', $event)"
           />
-          <div v-if="grid && !Number.isNaN(percent(draft.discountPercent))" data-test="rewards-example-discount">
+          <div v-if="grid && showExample(draft.discountPercent)" data-test="rewards-example-discount">
             <DiscountExample :grid="grid" :percent="percent(draft.discountPercent)" :mode="mode(draft)" />
           </div>
         </div>
         <RewardField
           field="walletAmount" test-id="rewards-wallet-amount" label="Solde offert" unit="€"
           hint="Le solde offert ne paie que les frais des colis payés en espèces."
-          :model-value="draft.walletAmount" :error="errors.walletAmount"
+          :model-value="draft.walletAmount" :error="errors.walletAmount" :disabled="disabled"
           @update:model-value="emit('change', 'walletAmount', $event)"
         />
       </div>
@@ -99,10 +104,10 @@ const percent = (raw: string) => parseDecimalInput(raw) ?? Number.NaN
       <p class="mb-3 text-sm text-text-muted">Code de bienvenue pour son premier colis.</p>
       <RewardField
         field="welcomePercent" test-id="rewards-welcome-percent" label="Réduction du filleul" unit="%"
-        :model-value="draft.welcomePercent" :error="errors.welcomePercent"
+        :model-value="draft.welcomePercent" :error="errors.welcomePercent" :disabled="disabled"
         @update:model-value="emit('change', 'welcomePercent', $event)"
       />
-      <div v-if="grid && !Number.isNaN(percent(draft.welcomePercent))" data-test="rewards-example-welcome">
+      <div v-if="grid && showExample(draft.welcomePercent)" data-test="rewards-example-welcome">
         <DiscountExample :grid="grid" :percent="percent(draft.welcomePercent)" :mode="mode(draft)" />
       </div>
       <p v-if="!grid" data-test="rewards-example-missing" class="mt-2 text-xs text-text-muted">
@@ -115,8 +120,9 @@ const percent = (raw: string) => parseDecimalInput(raw) ?? Number.NaN
         v-if="fakeRefereeWarning" data-test="rewards-fake-warning" role="status"
         class="mt-3 rounded-btn border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning"
       >
-        Avec 100 % de remise sur les frais, les filleuls factices ne coûtent rien et font gagner du solde au parrain.
-        Baissez la remise du filleul ou le solde offert pour couper cette porte.
+        Avec ces réglages, le premier colis d’un filleul factice ne coûterait aucun frais, et le parrain gagnerait
+        quand même le solde offert. Vérifiez que c’est voulu : baisser la remise du filleul ou le solde offert
+        referme cette porte.
       </p>
     </section>
 
@@ -125,13 +131,13 @@ const percent = (raw: string) => parseDecimalInput(raw) ?? Number.NaN
       <div class="mt-3 grid gap-4 sm:grid-cols-2">
         <RewardField
           field="codeValidityMonths" test-id="rewards-code-validity" label="Validité des codes" unit="mois"
-          :model-value="draft.codeValidityMonths" :error="errors.codeValidityMonths"
+          :model-value="draft.codeValidityMonths" :error="errors.codeValidityMonths" :disabled="disabled"
           @update:model-value="emit('change', 'codeValidityMonths', $event)"
         />
         <RewardField
           field="maxRewardedReferees" test-id="rewards-max-referees" label="Filleuls récompensés au maximum"
           hint="Par parrain."
-          :model-value="draft.maxRewardedReferees" :error="errors.maxRewardedReferees"
+          :model-value="draft.maxRewardedReferees" :error="errors.maxRewardedReferees" :disabled="disabled"
           @update:model-value="emit('change', 'maxRewardedReferees', $event)"
         />
       </div>

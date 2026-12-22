@@ -27,6 +27,12 @@ describe('BudgetStats', () => {
     expect(w.find('[data-test="rewards-stat-referees"]').text()).toContain('sur 6 inscrits')
   })
 
+  it('affiche le mois renvoyé par le serveur, en français', () => {
+    expect(mountStats().find('[data-test="rewards-stats-month"]').text()).toBe('Suivi de janvier 2027')
+    const dec = mountStats({ stats: { ...STATS, month: '2026-12' } })
+    expect(dec.find('[data-test="rewards-stats-month"]').text()).toBe('Suivi de décembre 2026')
+  })
+
   it('budgetEur absent du JSON : « aucun budget fixé »', () => {
     const { budgetEur: _omit, ...noBudget } = STATS
     const w = mountStats({ stats: noBudget })
@@ -67,5 +73,13 @@ describe('BudgetStats', () => {
 
   it('dit que le budget alerte sans jamais bloquer les récompenses', () => {
     expect(mountStats().text()).toContain('alerte l’équipe mais ne bloque jamais une récompense de parrainage')
+  })
+})
+
+describe('BudgetStats : pendant l’enregistrement', () => {
+  it('champs du budget désactivés', () => {
+    const w = mountStats({ disabled: true })
+    expect(w.find('[data-test="rewards-budget-eur"]').attributes('disabled')).toBeDefined()
+    expect(w.find('[data-test="rewards-budget-alert"]').attributes('disabled')).toBeDefined()
   })
 })

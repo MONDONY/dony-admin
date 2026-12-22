@@ -95,6 +95,9 @@ describe('useRewards', () => {
     r.draft.value.walletAmount = '6'
     expect(await r.save()).toBe(false)
     expect(r.serverFieldErrors.value.discountPercent).toContain('Valeurs admises')
+    // Le nom technique du champ est remplacé par son libellé français.
+    expect(r.serverFieldErrors.value.discountPercent).not.toContain('discountPercent')
+    expect(r.serverFieldErrors.value.discountPercent).toContain('Réduction du parrain')
     expect(r.error.value).toBeNull()
     // Toucher au formulaire efface l'erreur du serveur.
     r.draft.value.discountPercent = '10'
@@ -130,11 +133,42 @@ describe('useRewards', () => {
     expect(r.canSave.value).toBe(false)
   })
 
-  it('avertissement filleuls factices selon le brouillon', async () => {
+  it('le message de succès disparaît dès que le brouillon change', async () => {
+    svc.updateSettings.mockResolvedValue({ ...SETTINGS, walletAmount: 6 })
     const r = useRewards()
     await r.load()
-    expect(r.fakeRefereeWarning.value).toBe(true)
-    r.draft.value.welcomePercent = '80'
-    expect(r.fakeRefereeWarning.value).toBe(false)
+    r.draft.value.walletAmount = '6'
+    await r.save()
+    await nextTick()
+    expect(r.message.value).toBe('Réglages enregistrés.')
+    r.draft.value.walletAmount = '7'
+    await nextTick()
+    expect(r.message.value).toBeNull()
+  })
+
+  it('un second clic sur Enregistrer pendant l’envoi n’envoie rien de plus', async () => {
+    let finish!: () => void
+    svc.updateSettings.mockReturnValue(new Promise((resolve) => { finish = () => resolve({ ...SETTINGS, walletAmount: 6 }) }))
+    const r = useRewards()
+    await r.load()
+    r.draft.value.walletAmount = '6'
+    const first = r.save()
+    expect(r.saving.value).toBe(true)
+    expect(r.canSave.value).toBe(false)
+    expect(await r.save()).toBe(false)
+    expect(svc.updateSettings).toHaveBeenCalledTimes(1)
+    finish()
+    expect(await first).toBe(true)
+    expect(r.saving.value).toBe(false)
+  })
+
+  it('un nouvel essai de lecture après une erreur remet l’erreur à zéro', async () => {
+    svc.getSettings.mockRejectedValueOnce(httpError(500, { detail: 'Panne' }))
+    const r = useRewards()
+    await r.load()
+    expect(r.error.value).toBe('Panne')
+    await r.load()
+    expect(r.error.value).toBeNull()
+    expect(r.loaded.value).toBe(true)
   })
 })

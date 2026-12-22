@@ -56,8 +56,9 @@ describe('feeAfterDiscount : sur les frais', () => {
 
 describe('feeAfterDiscount : sur le prix de l’envoi (ancien)', () => {
   it('frais − p × (net + frais), plancher 0', () => {
-    // 200 € : frais 13, prix 213, 5 % du prix = 10,65 : reste 2,35
-    expect(feeAfterDiscount(200, GRID, 5, 'price')).toBe(2.35)
+    // 200 € : taux effectif 0,065 ; remise = arrondi à 3 décimales de 0,05 × 1,065 = 0,053 ;
+    // frais = 200 × (0,065 − 0,053) = 2,40 (comme le back, et non 2,35 sans les arrondis)
+    expect(feeAfterDiscount(200, GRID, 5, 'price')).toBe(2.4)
   })
   it('la remise du prix absorbe les frais d’un petit colis : 0, jamais négatif', () => {
     expect(feeAfterDiscount(20, GRID, 20, 'price')).toBe(0)
@@ -66,6 +67,23 @@ describe('feeAfterDiscount : sur le prix de l’envoi (ancien)', () => {
   it('le minimum s’applique à un reste positif', () => {
     // 20 € : frais 1 (minimum), prix 21, 4 % = 0,84 : reste 0,16, relevé à 1
     expect(feeAfterDiscount(20, GRID, 4, 'price')).toBe(1)
+  })
+})
+
+describe('arrondis du back (taux effectif à 6 décimales, remise sur le prix à 3)', () => {
+  it('remise sur les frais : remise = taux effectif × p arrondi à 6 décimales', () => {
+    // 50 € : frais 3,50, taux effectif 0,07, remise 0,056, 50 × 0,014 = 0,70 puis minimum 1,00
+    expect(feeAfterDiscount(50, GRID, 80, 'fee')).toBe(1)
+    // 200 € à 33 % : taux 0,065, remise 0,02145, 200 × 0,04355 = 8,71
+    expect(feeAfterDiscount(200, GRID, 33, 'fee')).toBe(8.71)
+  })
+  it('remise sur le prix : arrondie à 3 décimales, donc au dixième de point', () => {
+    // 20 € à 4 % : taux 0,07, remise 0,04 × 1,07 = 0,0428 → 0,043, 20 × 0,027 = 0,54 puis minimum 1,00
+    expect(feeAfterDiscount(20, GRID, 4, 'price')).toBe(1)
+    // 200 € à 10 % : 0,1 × 1,065 = 0,1065 → 0,107 (demi vers le haut) > 0,065 : zéro
+    expect(feeAfterDiscount(200, GRID, 10, 'price')).toBe(0)
+    // 200 € à 3 % : 0,03 × 1,065 = 0,03195 → 0,032, 200 × 0,033 = 6,60
+    expect(feeAfterDiscount(200, GRID, 3, 'price')).toBe(6.6)
   })
 })
 

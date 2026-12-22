@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import RewardField from '@/features/rewards/components/RewardField.vue'
 import { formatAmount } from '@/features/commission-grid/utils/grid'
+import { formatMonthFr } from '@/features/rewards/lib/formatMonth'
 import { REWARDS_UNAVAILABLE } from '@/features/rewards/types/index'
 import type { RewardDraft } from '@/features/rewards/lib/settingsForm'
 import type { RewardField as Field, RewardStats } from '@/features/rewards/types/index'
@@ -16,6 +17,8 @@ const props = defineProps<{
   stats: RewardStats | null
   statsError: string | null
   statsUnavailable: boolean
+  /** Enregistrement en cours : les champs sont gelés. */
+  disabled?: boolean
 }>()
 const emit = defineEmits<{ change: [field: Field, value: string] }>()
 
@@ -41,6 +44,9 @@ const progress = computed(() => {
       class="rounded-btn border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger"
     >{{ statsError }}</p>
 
+    <p v-if="stats" data-test="rewards-stats-month" class="text-sm font-medium text-text-muted">
+      Suivi de {{ formatMonthFr(stats.month) }}
+    </p>
     <div v-if="stats" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
       <div data-test="rewards-stat-spent" class="rounded-card border border-border bg-surface p-4">
         <p class="text-sm text-text-muted">Budget consommé</p>
@@ -85,12 +91,12 @@ const progress = computed(() => {
         <RewardField
           field="monthlyBudgetEur" test-id="rewards-budget-eur" label="Budget maximum" unit="€"
           hint="Laissez vide pour ne pas fixer de budget."
-          :model-value="draft.monthlyBudgetEur" :error="errors.monthlyBudgetEur"
+          :model-value="draft.monthlyBudgetEur" :error="errors.monthlyBudgetEur" :disabled="disabled"
           @update:model-value="emit('change', 'monthlyBudgetEur', $event)"
         />
         <RewardField
           field="budgetAlertPercent" test-id="rewards-budget-alert" label="M’alerter à" unit="%"
-          :model-value="draft.budgetAlertPercent" :error="errors.budgetAlertPercent"
+          :model-value="draft.budgetAlertPercent" :error="errors.budgetAlertPercent" :disabled="disabled"
           @update:model-value="emit('change', 'budgetAlertPercent', $event)"
         />
       </div>

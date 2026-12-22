@@ -121,6 +121,14 @@ describe('ReferralSettingsForm', () => {
       expect(flat(rows[0]!.text())).toContain('0,00 €')
     })
 
+    it('pourcentage hors bornes : pas d’exemple (101 % sur les frais, 21 % sur le prix)', () => {
+      const w = mountForm({ draft: { ...draftFromSettings(SETTINGS), discountPercent: '101' } })
+      expect(w.find('[data-test="rewards-example-discount"]').exists()).toBe(false)
+      const old = mountForm({ draft: { ...draftFromSettings(SETTINGS), feeDiscountEnabled: false, discountPercent: '21', welcomePercent: '20' } })
+      expect(old.find('[data-test="rewards-example-discount"]').exists()).toBe(false)
+      expect(old.find('[data-test="rewards-example-welcome"]').exists()).toBe(true)
+    })
+
     it('pourcentage illisible : pas d’exemple', () => {
       const w = mountForm({ draft: { ...draftFromSettings(SETTINGS), discountPercent: 'abc' } })
       expect(w.find('[data-test="rewards-example-discount"]').exists()).toBe(false)
@@ -142,7 +150,9 @@ describe('ReferralSettingsForm', () => {
     expect(mountForm().find('[data-test="rewards-fake-warning"]').exists()).toBe(false)
     const w = mountForm({ fakeRefereeWarning: true })
     const warning = w.find('[data-test="rewards-fake-warning"]')
-    expect(warning.text()).toContain('filleuls factices')
+    expect(warning.text()).toContain('filleul factice')
+    expect(warning.text()).toContain('aucun frais')
+    expect(warning.text()).toContain('le parrain gagnerait quand même le solde offert')
     expect(w.find('[data-test="rewards-welcome-percent"]').attributes('disabled')).toBeUndefined()
   })
 
@@ -150,5 +160,18 @@ describe('ReferralSettingsForm', () => {
     const text = mountForm().text()
     expect(text).toContain('Les récompenses et les codes déjà émis gardent leurs conditions')
     expect(text).toContain('Le solde offert ne paie que les frais des colis payés en espèces')
+  })
+})
+
+describe('ReferralSettingsForm : pendant l’enregistrement', () => {
+  it('tous les champs et les cases sont désactivés', () => {
+    const w = mountForm({ disabled: true })
+    for (const id of ['rewards-discount-percent', 'rewards-welcome-percent', 'rewards-wallet-amount',
+      'rewards-code-validity', 'rewards-max-referees', 'rewards-mode-fee', 'rewards-mode-price']) {
+      expect(w.find(`[data-test="${id}"]`).attributes('disabled'), id).toBeDefined()
+    }
+  })
+  it('actifs sinon', () => {
+    expect(mountForm().find('[data-test="rewards-wallet-amount"]').attributes('disabled')).toBeUndefined()
   })
 })

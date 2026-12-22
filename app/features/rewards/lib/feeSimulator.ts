@@ -66,16 +66,26 @@ export function feeBeforeDiscount(net: number, grid: FeeGrid): number {
   return round2(withMinimum(gridFee(net, grid.tiers), grid.minimumEur))
 }
 
+/** Arrondi « demi vers le haut » comme le back (`RoundingMode.HALF_UP`), sans bruit flottant. */
+const roundHalfUp = (n: number, digits: number) => {
+  const f = 10 ** digits
+  return Math.round(Number((n * f).toPrecision(12))) / f
+}
+
 /**
- * Frais payés avec la remise de `percent` % (0 à 100).
- * - `fee` : frais × (1 − p) ;
- * - `price` : frais − p × (net + frais), plancher 0 ;
- * puis le minimum, sauf si le résultat est 0.
+ * Frais payés avec la remise de `percent` % (0 à 100), arrondis comme `CommissionCalculator` et
+ * `PromoDiscount` du back : taux effectif = frais de grille / net (6 décimales), puis
+ * - `fee` : remise = taux effectif × p (6 décimales) ;
+ * - `price` : remise = p × (1 + taux effectif) (3 décimales) ;
+ * frais = net × max(0, taux effectif − remise), puis le minimum sauf si le résultat est 0.
  */
 export function feeAfterDiscount(net: number, grid: FeeGrid, percent: number, mode: DiscountMode): number {
-  const fee = withMinimum(gridFee(net, grid.tiers), grid.minimumEur)
+  const base = gridFee(net, grid.tiers)
+  if (net <= 0 || base <= 0) return 0
   const p = percent / 100
-  const discounted = mode === 'fee' ? fee * (1 - p) : Math.max(0, fee - p * (net + fee))
+  const effective = roundHalfUp(base / net, 6)
+  const reduction = mode === 'fee' ? roundHalfUp(effective * p, 6) : roundHalfUp(p * (1 + effective), 3)
+  const discounted = net * Math.max(0, effective - reduction)
   return round2(withMinimum(discounted, grid.minimumEur))
 }
 
