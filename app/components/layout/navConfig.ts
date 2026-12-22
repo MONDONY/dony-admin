@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, Users, UserX, CreditCard, Package, AlertTriangle,
   Bell, MessageSquare, Ticket, ScrollText, Download, Flag, ShieldCheck, Megaphone, Settings,
-  LifeBuoy, IdCard, Coins, Sparkles, BadgeCheck, Percent,
+  LifeBuoy, IdCard, Coins, Sparkles, BadgeCheck, Percent, Gift,
   UsersRound, Wallet, Landmark, Activity, MessagesSquare, SlidersHorizontal, Clapperboard, ImageIcon,
 } from 'lucide-vue-next'
 import type { Component } from 'vue'
@@ -61,6 +61,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       { to: '/topup-codes', label: 'Codes de recharge', permission: 'TOPUP_CODE_MANAGE', icon: Coins },
       { to: '/ajustements-solde', label: 'Corrections à approuver', permission: 'WALLET_ADJUST', icon: ShieldCheck },
       { to: '/tarification', label: 'Tarification', permission: 'CONFIG_MANAGE', icon: Percent },
+      { to: '/recompenses', label: 'Récompenses', permission: 'REWARD_MANAGE', icon: Gift },
       { to: '/dac7', label: 'Déclaration DAC7', permission: 'DAC7_REPORT', icon: Landmark },
     ],
   },

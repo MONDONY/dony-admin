@@ -107,4 +107,24 @@ describe('PromoTable', () => {
       expect(w.find('[data-test="toggle-a1"]').exists()).toBe(true)
     })
   })
+  describe('sens de la réduction (discountKind)', () => {
+    const base = {
+      target: 'SENDER' as const, validFrom: null, validTo: null, maxRedemptions: 1,
+      perUserLimit: 1, status: 'ACTIVE' as const, createdAt: '2026-06-02T10:00:00Z', redeemedCount: 0,
+    }
+    const flat = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ')
+    const cell = (c: object) => mount(PromoTable, { props: { codes: [{ ...base, id: 'k', code: 'K', ...c }], loading: false } })
+      .find('[data-test="promo-row-k"] td:nth-child(2)').text()
+
+    it('COMMISSION_PERCENT se lit « 80 % des frais »', () => {
+      expect(flat(cell({ rate: 0.8, discountKind: 'COMMISSION_PERCENT' }))).toBe('80 % des frais')
+      expect(flat(cell({ rate: 1, discountKind: 'COMMISSION_PERCENT' }))).toBe('100 % des frais')
+    })
+
+    it('les autres sens et l’ancien back (champ absent) restent inchangés', () => {
+      expect(flat(cell({ rate: 0.1, discountKind: 'PRICE_PERCENT' }))).toBe('10 %')
+      expect(flat(cell({ rate: 0.05, discountKind: 'COMMISSION_POINTS' }))).toBe('5 %')
+      expect(flat(cell({ rate: 0.15 }))).toBe('15 %')
+    })
+  })
 })

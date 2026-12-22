@@ -52,6 +52,9 @@ export const SEARCH_PAGES: readonly SearchPage[] = [
   { key: 'pricing', label: 'Tarification', keywords: 'commission grille paliers taux minimum frais de service', to: '/tarification', permission: 'CONFIG_MANAGE' },
   { key: 'pricing-simulator', label: 'Simulateur de marge', parent: 'Tarification', keywords: 'commission marge tva stripe mobile money', to: { path: '/tarification', query: { tab: 'simulateur' } }, permission: 'CONFIG_MANAGE' },
   { key: 'pricing-history', label: 'Historique des grilles', parent: 'Tarification', keywords: 'commission grilles annulees', to: { path: '/tarification', query: { tab: 'historique' } }, permission: 'CONFIG_MANAGE' },
+  { key: 'rewards', label: 'Récompenses', keywords: 'parrainage recompense filleul parrain solde offert reduction frais code', to: '/recompenses', permission: 'REWARD_MANAGE' },
+  { key: 'rewards-referral', label: 'Réglages du parrainage', parent: 'Récompenses', keywords: 'parrain filleul reduction frais solde validite codes', to: { path: '/recompenses', query: { tab: 'parrainage' } }, permission: 'REWARD_MANAGE' },
+  { key: 'rewards-budget', label: 'Budget et suivi des récompenses', parent: 'Récompenses', keywords: 'budget mensuel alerte depenses solde offert filleuls livres', to: { path: '/recompenses', query: { tab: 'budget' } }, permission: 'REWARD_MANAGE' },
   { key: 'settings', label: 'Paramètres', keywords: 'configuration reglages', to: '/parametres', permission: 'CONFIG_MANAGE' },
   { key: 'admins', label: 'Administrateurs', keywords: 'equipe roles permissions', to: '/administrateurs', permission: 'ADMIN_MANAGE' },
 ]
