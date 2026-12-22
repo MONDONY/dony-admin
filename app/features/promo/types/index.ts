@@ -1,5 +1,7 @@
 export type PromoTarget = 'SENDER' | 'TRAVELER' | 'ANY'
 export type PromoStatus = 'ACTIVE' | 'DISABLED'
+/** Sens de `rate` côté back ; seul COMMISSION_PERCENT (part des frais Yadony) change l'affichage. */
+export type PromoDiscountKind = 'COMMISSION_POINTS' | 'PRICE_PERCENT' | 'COMMISSION_PERCENT'
 export type PromoOrigin = 'ADMIN' | 'REFERRAL_REWARD' | 'REFERRAL_WELCOME'
 /** Filtre d'origine envoyé au back (`origin=`) ; ALL = pas de paramètre. */
 export type PromoOriginFilter = 'ALL' | 'ADMIN' | 'REFERRAL'
@@ -7,8 +9,10 @@ export type PromoOriginFilter = 'ALL' | 'ADMIN' | 'REFERRAL'
 export interface AdminPromoCode {
   id: string
   code: string
-  /** Taux de réduction en fraction [0, 1[ — ex. 0.15 = 15 %. */
+  /** Taux de réduction en fraction [0, 1[ — ex. 0.15 = 15 % ; 1 (100 %) seulement en COMMISSION_PERCENT. */
   rate: number
+  /** Sens du taux ; absent avec l'ancien back. */
+  discountKind?: PromoDiscountKind
   target: PromoTarget
   validFrom: string | null
   validTo: string | null
@@ -45,8 +49,9 @@ export const PROMO_TARGET_LABELS: Record<PromoTarget, string> = {
   ANY: 'Tous',
 }
 
-export function formatPromoRate(rate: number): string {
-  return (rate * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' %'
+export function formatPromoRate(rate: number, kind?: PromoDiscountKind): string {
+  const percent = (rate * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' %'
+  return kind === 'COMMISSION_PERCENT' ? `${percent} des frais` : percent
 }
 
 export const PROMO_ORIGIN_LABELS: Record<PromoOrigin, string> = {

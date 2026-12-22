@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 
 export type AdminRole = 'SUPER_ADMIN' | 'ADMIN' | 'SUPPORT'
 
-/** Miroir exact de com.yadony.api.admin.account.AdminPermission (41 permissions). */
+/** Miroir exact de com.yadony.api.admin.account.AdminPermission (42 permissions). */
 export type AdminPermission =
   | 'ADMIN_MANAGE'
   | 'METRICS_VIEW'
@@ -45,6 +45,7 @@ export type AdminPermission =
   | 'TOPUP_CODE_MANAGE'
   | 'ASSISTANT_MANAGE'
   | 'DAC7_REPORT'
+  | 'REWARD_MANAGE'
 
 export const ALL_PERMISSIONS: readonly AdminPermission[] = [
   'ADMIN_MANAGE',
@@ -105,6 +106,9 @@ export const ALL_PERMISSIONS: readonly AdminPermission[] = [
   // Déclaration fiscale DAC7 : voir la préparation, relancer les voyageurs, générer le fichier de la
   // DGFiP. Engage la plateforme vis-à-vis de l'administration : jamais au rôle SUPPORT.
   'DAC7_REPORT',
+  // Récompenses de parrainage : montants, pourcentages et budget mensuel. Engage de l'argent de la
+  // plateforme : ADMIN et SUPER_ADMIN seulement, jamais le rôle SUPPORT.
+  'REWARD_MANAGE',
 ]
 
 /**

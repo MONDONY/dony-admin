@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { Gift } from 'lucide-vue-next'
 import { NAV_GROUPS, ALL_NAV_ENTRIES, resolveActiveEntry, resolveActiveGroup } from '@/components/layout/navConfig'
 
 describe('navConfig', () => {
@@ -19,6 +20,14 @@ describe('navConfig', () => {
     expect(e?.permission).toBe('DAC7_REPORT')
     expect(e?.label).toBe('Déclaration DAC7')
     expect(resolveActiveGroup('/dac7')?.id).toBe('money')
+  })
+
+  it('« Récompenses » est dans le domaine Argent, sous le droit REWARD_MANAGE, avec l’icône Gift', () => {
+    const e = ALL_NAV_ENTRIES.find(x => x.to === '/recompenses')
+    expect(e?.permission).toBe('REWARD_MANAGE')
+    expect(e?.label).toBe('Récompenses')
+    expect(e?.icon).toBe(Gift)
+    expect(resolveActiveGroup('/recompenses')?.id).toBe('money')
   })
 
   it('« Affiches à vérifier » suit GP Pro dans Comptes, sous le droit GP_PRO_REVIEW', () => {

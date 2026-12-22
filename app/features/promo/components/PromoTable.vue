@@ -28,7 +28,7 @@ function fmtDate(d: string | null) { return d ? new Date(d).toLocaleDateString('
       <tbody>
         <tr v-for="c in codes" :key="c.id" :data-test="`promo-row-${c.id}`" class="border-b border-border">
           <td class="px-4 py-3 text-sm font-mono font-medium">{{ c.code }}</td>
-          <td class="px-4 py-3 text-sm tabular-nums">{{ formatPromoRate(c.rate) }}</td>
+          <td class="px-4 py-3 text-sm tabular-nums">{{ formatPromoRate(c.rate, c.discountKind) }}</td>
           <td class="px-4 py-3 text-sm">
             <StatusBadge
               :data-test="`origin-${c.id}`" :label="PROMO_ORIGIN_LABELS[promoOriginOf(c)]" :tone="PROMO_ORIGIN_TONES[promoOriginOf(c)]"

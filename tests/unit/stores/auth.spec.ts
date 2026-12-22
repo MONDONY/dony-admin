@@ -155,8 +155,15 @@ describe('useAuthStore (admin)', () => {
   // 39 avec GP_PRO_REVIEW (demandes et retrait du badge GP Pro, yadony-back #560).
   // 40 avec DAC7_REPORT (préparation et export de la déclaration DAC7, yadony-back lot 3b).
   // 41 avec USER_PHONE_VERIFY (valider un numéro déclaré sans SMS).
-  it('exposes 41 permissions, mirroring the backend enum', () => {
-    expect(ALL_PERMISSIONS).toHaveLength(41)
+  // 42 avec REWARD_MANAGE (réglages et suivi des récompenses de parrainage, yadony-back).
+  it('exposes 42 permissions, mirroring the backend enum', () => {
+    expect(ALL_PERMISSIONS).toHaveLength(42)
+  })
+
+  it('REWARD_MANAGE : ADMIN et SUPER_ADMIN, jamais SUPPORT (règle des récompenses = argent de la plateforme)', () => {
+    expect(effectivePermissions('ADMIN', {}).has('REWARD_MANAGE')).toBe(true)
+    expect(effectivePermissions('SUPER_ADMIN', {}).has('REWARD_MANAGE')).toBe(true)
+    expect(effectivePermissions('SUPPORT', {}).has('REWARD_MANAGE')).toBe(false)
   })
 
   it('DAC7_REPORT : ADMIN et SUPER_ADMIN, pas SUPPORT (déclaration fiscale de la plateforme)', () => {

@@ -53,6 +53,13 @@ describe('matchPages', () => {
     expect(matchPages('dac7', only('DAC7_REPORT')).map(p => p.key)).toEqual(['dac7'])
   })
 
+  it('trouve les récompenses et leurs onglets, seulement avec REWARD_MANAGE', () => {
+    expect(matchPages('parrainage', all).map(p => p.key)).toEqual(expect.arrayContaining(['rewards', 'rewards-referral']))
+    expect(matchPages('budget', all).map(p => p.key)).toContain('rewards-budget')
+    expect(matchPages('recompenses', only('USER_VIEW')).map(p => p.key)).not.toContain('rewards')
+    expect(matchPages('recompenses', only('REWARD_MANAGE')).map(p => p.key)).toContain('rewards')
+  })
+
   it('chaque entrée du menu latéral a sa page de recherche, avec la même permission', () => {
     // Le menu se construit depuis `navConfig` : c'est la source unique, la recherche ⌘K doit la couvrir.
     expect(ALL_NAV_ENTRIES.length).toBeGreaterThan(15)

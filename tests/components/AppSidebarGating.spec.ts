@@ -40,6 +40,7 @@ const FORBIDDEN_TO_SUPPORT = [
   ['GP Pro', 'GP_PRO_REVIEW'],
   ['Affiches à vérifier', 'GP_PRO_REVIEW'],
   ['Déclaration DAC7', 'DAC7_REPORT'],
+  ['Récompenses', 'REWARD_MANAGE'],
 ] as const
 
 describe('AppSidebar — entrées interdites au rôle SUPPORT', () => {
