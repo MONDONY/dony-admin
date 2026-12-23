@@ -19,7 +19,7 @@ export interface AdminWalletAccount {
 export interface AdminUserWallet { accounts: AdminWalletAccount[] }
 
 export const WALLET_TRANSACTION_TYPES = [
-  'TOP_UP', 'BID_PAYMENT', 'COMMISSION_DEDUCTED', 'REFUND', 'REFERRAL_REWARD',
+  'TOP_UP', 'BID_PAYMENT', 'COMMISSION_DEDUCTED', 'REFUND', 'REFERRAL_REWARD', 'WHEEL_REWARD',
   'ADMIN_REFUND_OUT', 'SELF_REFUND_OUT', 'FORFEITED_ON_DELETION', 'ADMIN_CREDIT', 'ADMIN_DEBIT',
   'TOP_UP_CODE', 'SUPPLEMENT_COMMISSION_DEDUCTED', 'AMENDMENT_COMMISSION_DEDUCTED',
   'TOPUP_DISPUTED', 'TOPUP_DISPUTE_REVERSED',
@@ -32,6 +32,7 @@ const TYPE_LABELS: Record<WalletTransactionType, string> = {
   COMMISSION_DEDUCTED: 'Commission prélevée',
   REFUND: 'Remboursement',
   REFERRAL_REWARD: 'Récompense de parrainage',
+  WHEEL_REWARD: 'Gain à la roue',
   ADMIN_REFUND_OUT: 'Remboursement manuel par un admin',
   SELF_REFUND_OUT: 'Remboursement demandé par l\'utilisateur',
   FORFEITED_ON_DELETION: 'Solde non remboursable perdu à la suppression',
