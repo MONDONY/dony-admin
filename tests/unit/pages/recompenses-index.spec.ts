@@ -4,6 +4,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick, reactive } from 'vue'
 import { seedAuth } from '~/tests/helpers/auth'
 import { SETTINGS, SETTINGS_INPUT, STATS, httpError } from '../features/rewards/fixtures'
+import { WHEELS, WHEEL_STATS } from '../features/rewards/wheelFixtures'
 
 const route = reactive({ meta: {}, query: {} as Record<string, string> })
 const replace = vi.hoisted(() => vi.fn())
@@ -15,7 +16,9 @@ vi.stubGlobal('useRouter', () => ({ replace }))
 const rewards = vi.hoisted(() => ({ getSettings: vi.fn(), updateSettings: vi.fn(), stats: vi.fn() }))
 const grids = vi.hoisted(() => ({ list: vi.fn() }))
 const settings = vi.hoisted(() => ({ list: vi.fn() }))
+const wheelsApi = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn(), stats: vi.fn() }))
 vi.mock('@/features/rewards/services/rewardsService', () => ({ rewardsService: rewards }))
+vi.mock('@/features/rewards/services/wheelsService', () => ({ wheelsService: wheelsApi }))
 vi.mock('@/features/commission-grid/services/commissionGridService', () => ({ commissionGridService: grids }))
 vi.mock('@/features/settings/services/settingsService', () => ({ settingsService: settings }))
 
@@ -39,6 +42,8 @@ describe('/recompenses', () => {
     rewards.stats.mockResolvedValue(STATS)
     grids.list.mockResolvedValue({ current: GRID, history: { content: [], page: 0, size: 1, totalElements: 0, totalPages: 0, last: true } })
     settings.list.mockResolvedValue([])
+    wheelsApi.get.mockResolvedValue(WHEELS)
+    wheelsApi.stats.mockResolvedValue(WHEEL_STATS)
   })
 
   it('page réservée à REWARD_MANAGE : déclarée dans la méta, refusée au rôle SUPPORT', async () => {
@@ -88,15 +93,27 @@ describe('/recompenses', () => {
     route.query = { tab: 'budget' }
     await nextTick()
     expect(w.find('[data-test="rewards-stat-spent"]').exists()).toBe(true)
-    route.query = { tab: 'roue' }
+    route.query = { tab: 'inconnu' }
     await nextTick()
     expect(w.find('[data-test="rewards-discount-percent"]').exists()).toBe(true)
   })
 
-  it('deux onglets seulement : aucune trace de la roue', async () => {
+  it('six onglets, dans l’ordre de la maquette ; Parrainage reste l’onglet par défaut', async () => {
     const w = await mountPage()
-    expect(w.findAll('[data-tab-id]').map(t => t.text())).toEqual(['Parrainage', 'Budget et suivi'])
-    expect(w.text().toLowerCase()).not.toContain('roue')
+    expect(w.findAll('[data-tab-id]').map(t => t.text())).toEqual(
+      ['Roue normale', 'Roue en or', 'Objectifs', 'Affichage', 'Parrainage', 'Budget et suivi'])
+  })
+
+  it('route des roues absente (404) : les onglets du parrainage et du budget fonctionnent', async () => {
+    wheelsApi.get.mockRejectedValue(httpError(404))
+    wheelsApi.stats.mockRejectedValue(httpError(404))
+    const w = await mountPage()
+    expect(w.find('[data-test="rewards-discount-percent"]').exists()).toBe(true)
+    await w.find('[data-test="rewards-tab-budget"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-test="rewards-stat-spent"]').exists()).toBe(true)
+    expect(w.find('[data-test="wheel-stats"]').exists()).toBe(false)
+    expect(w.find('[data-test="rewards-unavailable"]').exists()).toBe(false)
   })
 
   it('back sans les routes : « Pas encore disponible sur ce serveur », page entière', async () => {

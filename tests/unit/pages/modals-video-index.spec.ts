@@ -36,6 +36,16 @@ describe('pages/modals-video', () => {
     expect(w.get('[data-test="vm-new"]').attributes('href')).toBe('/modals-video/nouveau')
   })
 
+  it('renvoie vers Récompenses, onglet Affichage, pour les moments de la roue (REWARD_MANAGE seulement)', async () => {
+    const w = await mountPage()
+    expect(w.get('[data-test="vm-wheel-link"] a').attributes('href')).toBe('/recompenses?tab=affichage')
+    w.unmount()
+    mounted.pop()
+    seedAuth('SUPPORT')
+    const w2 = await mountPage()
+    expect(w2.find('[data-test="vm-wheel-link"]').exists()).toBe(false)
+  })
+
   it('pas de « Aucun modal » pendant le chargement initial', async () => {
     // eslint-disable-next-line no-unused-vars -- type de fonction
     let resolve!: (value: unknown[]) => void

@@ -55,6 +55,10 @@ describe('matchPages', () => {
 
   it('trouve les récompenses et leurs onglets, seulement avec REWARD_MANAGE', () => {
     expect(matchPages('parrainage', all).map(p => p.key)).toEqual(expect.arrayContaining(['rewards', 'rewards-referral']))
+    expect(matchPages('roue', all).map(p => p.key)).toEqual(expect.arrayContaining(['rewards-wheel', 'rewards-wheel-gold']))
+    expect(matchPages('objectifs', all).map(p => p.key)).toContain('rewards-objectives')
+    expect(matchPages('lasser', all).map(p => p.key)).toContain('rewards-display')
+    expect(matchPages('roue', only('USER_VIEW')).map(p => p.key)).not.toContain('rewards-wheel')
     expect(matchPages('budget', all).map(p => p.key)).toContain('rewards-budget')
     expect(matchPages('recompenses', only('USER_VIEW')).map(p => p.key)).not.toContain('rewards')
     expect(matchPages('recompenses', only('REWARD_MANAGE')).map(p => p.key)).toContain('rewards')

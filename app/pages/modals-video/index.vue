@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Plus } from 'lucide-vue-next'
+import { useAuthStore } from '@/stores/auth'
 import ConfirmActionDialog from '@/components/ui/ConfirmActionDialog.vue'
 import StateBlock from '@/components/ui/StateBlock.vue'
 import NewVersionDialog from '@/features/video-modals/components/NewVersionDialog.vue'
@@ -15,6 +16,8 @@ definePageMeta({
   pageSubtitle: 'Vidéos et messages présentés dans l’app, avec leur moment, leur ciblage et leurs versions',
 })
 
+const auth = useAuthStore()
+const canManageRewards = computed(() => auth.can('REWARD_MANAGE'))
 const { items, loading, busy, pendingActive, error, fetchAll, publishVersion, setActive, remove } = useVideoModals()
 
 /** Faux tant que la première liste n'est pas arrivée : jamais de « Aucun modal » avant ou pendant le chargement. */
@@ -54,6 +57,11 @@ onMounted(async () => {
         class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-btn bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90"
       ><Plus class="h-4 w-4" aria-hidden="true" />Nouveau modal</NuxtLink>
     </div>
+
+    <p v-if="canManageRewards" class="mb-3 text-sm text-text-muted" data-test="vm-wheel-link">
+      Les moments où la roue des récompenses s’affiche se règlent dans
+      <NuxtLink to="/recompenses?tab=affichage" class="text-primary hover:underline">Récompenses, onglet Affichage</NuxtLink>.
+    </p>
 
     <p
       v-if="error && items.length" data-test="vm-error"
