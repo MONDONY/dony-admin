@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Plus } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 import ConfirmActionDialog from '@/components/ui/ConfirmActionDialog.vue'
@@ -16,7 +16,8 @@ definePageMeta({
   pageSubtitle: 'Vidéos et messages présentés dans l’app, avec leur moment, leur ciblage et leurs versions',
 })
 
-const canManageRewards = useAuthStore().can('REWARD_MANAGE')
+const auth = useAuthStore()
+const canManageRewards = computed(() => auth.can('REWARD_MANAGE'))
 const { items, loading, busy, pendingActive, error, fetchAll, publishVersion, setActive, remove } = useVideoModals()
 
 /** Faux tant que la première liste n'est pas arrivée : jamais de « Aucun modal » avant ou pendant le chargement. */

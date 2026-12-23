@@ -63,7 +63,7 @@ describe('/recompenses : roues', () => {
       expect(val(w, 'wheel-prize-probability-2')).toBe('12')
       expect(w.findAll('[data-test="wheel-prize-row"]')).toHaveLength(4)
       expect(w.find('[data-test="wheel-lost-value"]').text()).toBe('60 %')
-      expect(w.find('[data-test="wheel-win-chance"]').text()).toContain('78 %')
+      expect(w.find('[data-test="wheel-win-chance"]').text()).toContain('78,4 %')
     })
 
     it('chiffre la série avant enregistrement : changer une probabilité met le résumé à jour', async () => {
@@ -71,9 +71,9 @@ describe('/recompenses : roues', () => {
       await set(w, 'wheel-prize-probability-0', '10')
       expect(w.find('[data-test="wheel-lost-value"]').text()).toBe('52 %')
       // 1 − 0,52^3 = 85,9 %
-      expect(w.find('[data-test="wheel-win-chance"]').text()).toContain('86 %')
+      expect(w.find('[data-test="wheel-win-chance"]').text()).toContain('85,9 %')
       await set(w, 'wheel-chances', '1')
-      expect(w.find('[data-test="wheel-win-chance"]').text()).toContain('48 %')
+      expect(w.find('[data-test="wheel-win-chance"]').text()).toContain('48,0 %')
     })
 
     it('Enregistrer grisé tant que rien ne change ; hors bornes : erreur sur le champ, rien d’envoyé', async () => {
@@ -136,6 +136,40 @@ describe('/recompenses : roues', () => {
       // Retoucher le formulaire efface l'erreur posée par le serveur.
       await set(w, 'wheel-chances', '5')
       expect(w.find('[data-test="wheel-prize-probability-2-error"]').exists()).toBe(false)
+    })
+
+    it('422 : l’indice du serveur désigne la ligne du tableau, lot éteint avant et lot neuf sans identifiant après', async () => {
+      const first = { ...WHEELS, normal: { ...WHEELS.normal, prizes: WHEELS.normal.prizes.map((p, i) => (i === 0 ? { ...p, active: false } : p)) } }
+      wheelsApi.update.mockRejectedValue(httpError(422, { field: 'prizes[2].probabilityBp', detail: 'Refusée.' }))
+      const w = await mountTab('roue', first)
+      await w.find('[data-test="wheel-prize-add"]').trigger('click')
+      await set(w, 'wheel-prize-value-4', '10')
+      await set(w, 'wheel-prize-probability-4', '1')
+      await save(w)
+      const prizes = wheelsApi.update.mock.calls[0]![1].prizes
+      // Le corps garde toutes les lignes, dans l'ordre de l'écran : l'indice 2 est la troisième ligne.
+      expect(prizes.map((p: { id?: string; active: boolean }) => [p.id, p.active])).toEqual(
+        [['p1', false], ['p2', true], ['p3', true], ['p4', true], [undefined, true]])
+      const rows = w.findAll('[data-test="wheel-prize-row"]')
+      expect(rows[2]!.find('[data-test="wheel-prize-probability-2-error"]').text()).toBe('Refusée.')
+      expect(w.findAll('[role="alert"]').filter(a => a.text() === 'Refusée.')).toHaveLength(1)
+    })
+
+    it('422 sur le public d’un lot de la roue normale (colonne absente) : bandeau, pas de champ fantôme', async () => {
+      wheelsApi.update.mockRejectedValue(httpError(422, { field: 'prizes[1].audience', detail: 'Public refusé.' }))
+      const w = await mountTab('roue')
+      await set(w, 'wheel-chances', '4')
+      await save(w)
+      expect(w.find('[data-test="rewards-field-error-banner"]').text()).toContain('Public refusé. (prizes[1].audience)')
+    })
+
+    it('422 sur le public d’un lot de la roue en or : sous le champ', async () => {
+      wheelsApi.update.mockRejectedValue(httpError(422, { field: 'prizes[3].audience', detail: 'Public refusé.' }))
+      const w = await mountTab('roue-or')
+      await set(w, 'wheel-chances', '4')
+      await save(w)
+      expect(w.find('[data-test="rewards-field-error-banner"]').exists()).toBe(false)
+      expect(w.text()).toContain('Public refusé.')
     })
 
     it('422 sur un champ qu’aucun formulaire n’affiche : bandeau avec le chemin', async () => {
@@ -395,6 +429,12 @@ describe('/recompenses : roues', () => {
       await set(w, 'display-delay-APP_OPEN', '61')
       expect(w.find('[data-test="display-delay-APP_OPEN-error"]').text()).toContain('0 à 60')
       expect(isDisabled(w, 'rewards-save')).toBe(true)
+      await set(w, 'display-max-per-day', '21')
+      expect(w.find('[data-test="display-max-per-day-error"]').text()).toContain('1 à 20')
+      await set(w, 'display-max-per-day', '20')
+      await set(w, 'display-pause', '91')
+      expect(w.find('[data-test="display-pause-error"]').text()).toContain('1 à 90')
+      await set(w, 'display-pause', '90')
       await set(w, 'display-delay-APP_OPEN', '60')
       await w.find('[data-test="display-frequency-APP_OPEN"]').setValue('WEEKLY')
       await w.find('[data-test="display-active-SEARCH_NO_TRIP_RESULTS"]').trigger('click')
@@ -403,7 +443,8 @@ describe('/recompenses : roues', () => {
       expect(section).toBe('display')
       expect(body.moments[0]).toEqual({ moment: 'APP_OPEN', content: 'NORMAL', delaySeconds: 60, frequency: 'WEEKLY', active: true })
       expect(body.moments[2].active).toBe(true)
-      expect(body.maxPerDay).toBe(2)
+      expect(body.maxPerDay).toBe(20)
+      expect(body.pauseDays).toBe(90)
     })
   })
 
@@ -436,6 +477,11 @@ describe('/recompenses : roues', () => {
       const w = await mountTab('budget')
       expect(w.find('[data-test="wheel-stat-players"]').text()).toContain('120')
       expect(w.find('[data-test="wheel-stat-spins"]').text()).toContain('540')
+      expect(w.find('[data-test="wheel-stat-wins"]').text()).toContain('60')
+      expect(w.find('[data-test="wheel-stat-codes"]').text()).toContain('58')
+      // Les montants sont déjà dans le suivi du parrainage, qui inclut la roue : pas de doublon.
+      expect(w.find('[data-test="wheel-stat-wallet"]').exists()).toBe(false)
+      expect(w.find('[data-test="wheel-stat-fees"]').exists()).toBe(false)
       expect(w.find('[data-test="wheel-moment-row"]').text()).toContain('Ouverture de l’app')
       const rows = w.findAll('[data-test="wheel-suspicious-row"]')
       expect(rows).toHaveLength(1)
@@ -449,6 +495,30 @@ describe('/recompenses : roues', () => {
       const w = await mountTab('budget')
       expect(w.find('[data-test="wheel-suspicious-empty"]').exists()).toBe(true)
       expect(w.find('[data-test="wheel-stat-moments"]').exists()).toBe(false)
+    })
+
+    it('listes absentes du JSON (champs nuls omis) : ni plantage ni ligne fantôme', async () => {
+      const { moments: _m, suspicious: _s, ...bare } = WHEEL_STATS
+      wheelsApi.stats.mockResolvedValue(bare)
+      const w = await mountTab('budget')
+      expect(w.find('[data-test="wheel-stat-players"]').exists()).toBe(true)
+      expect(w.find('[data-test="wheel-suspicious-empty"]').exists()).toBe(true)
+      expect(w.find('[data-test="wheel-stat-moments"]').exists()).toBe(false)
+    })
+
+    it('réglages sans lots, objectifs, pays ni moments : les onglets s’ouvrent à vide', async () => {
+      const bare = {
+        normal: { active: false, chances: 3, cooldownMinutes: 300, monthlyWinCap: 2, minAge: 18, chancesExpiryDays: 30 },
+        gold: { active: false, chances: 3, monthlyWinCap: 4, monthlyWalletWinCap: 2, minAge: 18, chancesExpiryDays: 30 },
+        display: { maxPerDay: 2, laterBeforePause: 3, pauseDays: 7 },
+      }
+      const w = await mountTab('roue', bare)
+      expect(w.findAll('[data-test="wheel-prize-row"]')).toHaveLength(0)
+      expect(val(w, 'wheel-chances')).toBe('3')
+      await w.find('[data-test="rewards-tab-objectifs"]').trigger('click')
+      expect(w.findAll('[data-test="objective-row"]')).toHaveLength(0)
+      await w.find('[data-test="rewards-tab-affichage"]').trigger('click')
+      expect(w.findAll('[data-test="display-row"]')).toHaveLength(0)
     })
 
     it('erreur sur les statistiques de la roue : dite sans casser le budget', async () => {

@@ -4,7 +4,7 @@ import {
   wheelDraftFrom, wheelBody, validateWheel, lostRows, seriesWinPercent, goldSeriesCostEur, newPrize,
   objectivesDraftFrom, objectivesBody, validateChances,
   displayDraftFrom, displayBody, validateDisplay,
-  countriesBody, normalizeServerField, prizeLabel,
+  countriesBody, normalizeServerField, prizeLabel, formatWinPercent, normalizeWheels, normalizeWheelStats,
 } from '@/features/rewards/lib/wheelForm'
 import { WHEELS } from './wheelFixtures'
 
@@ -122,6 +122,32 @@ describe('validation de la roue', () => {
     n.prizes[0]!.value = '1'
     expect(validateWheel('normal', n)['prizes[0].type']).toBeDefined()
   })
+  it('neuf lots actifs au plus PAR public, « tous » comptant dans chacun', () => {
+    const d = gold()
+    d.prizes = []
+    // 4 « tous » + 5 voyageurs = 9 voyageurs, 4 expéditeurs : accepté
+    for (let i = 0; i < 4; i++) d.prizes.push({ ...newPrize('gold'), value: '10', probability: '1', audience: 'ALL' })
+    for (let i = 0; i < 5; i++) d.prizes.push({ ...newPrize('gold'), value: '10', probability: '1', audience: 'TRAVELER' })
+    expect(validateWheel('gold', d).prizes).toBeUndefined()
+    d.prizes.push({ ...newPrize('gold'), value: '10', probability: '1', audience: 'TRAVELER' })
+    expect(validateWheel('gold', d).prizes).toContain('voyageurs')
+    expect(validateWheel('gold', d).prizes).not.toContain('expéditeurs')
+    // 9 voyageurs + 9 expéditeurs : 18 lots actifs au total, mais chaque public reste à 9
+    d.prizes = []
+    for (let i = 0; i < 9; i++) d.prizes.push({ ...newPrize('gold'), value: '10', probability: '1', audience: 'TRAVELER' })
+    for (let i = 0; i < 9; i++) d.prizes.push({ ...newPrize('gold'), value: '10', probability: '1', audience: 'SENDER' })
+    expect(validateWheel('gold', d).prizes).toBeUndefined()
+  })
+  it('gains en solde par mois : au plus les gains par mois', () => {
+    const d = gold()
+    d.monthlyWalletWinCap = '5'
+    expect(validateWheel('gold', d).monthlyWalletWinCap).toContain('au plus')
+    d.monthlyWalletWinCap = '4'
+    expect(validateWheel('gold', d).monthlyWalletWinCap).toBeUndefined()
+    d.monthlyWinCap = ''
+    d.monthlyWalletWinCap = '5'
+    expect(validateWheel('gold', d).monthlyWalletWinCap).toBeUndefined()
+  })
   it('neuf lots actifs au plus ; un lot éteint ne compte pas', () => {
     const d = normal()
     for (let i = 0; i < 6; i++) d.prizes.push({ ...newPrize('normal'), value: '10', probability: '0.01' })
@@ -205,6 +231,15 @@ describe('affichage', () => {
     d.moments[1]!.delaySeconds = '-1'
     expect(Object.keys(validateDisplay(d)).sort()).toEqual(
       ['laterBeforePause', 'maxPerDay', 'moments[0].delaySeconds', 'moments[1].delaySeconds', 'pauseDays'])
+    d.maxPerDay = '21'
+    d.laterBeforePause = '21'
+    d.pauseDays = '91'
+    expect(Object.keys(validateDisplay(d))).toEqual(expect.arrayContaining(['maxPerDay', 'laterBeforePause', 'pauseDays']))
+    d.maxPerDay = '20'
+    d.laterBeforePause = '20'
+    d.pauseDays = '90'
+    expect(validateDisplay(d).maxPerDay).toBeUndefined()
+    expect(validateDisplay(d).pauseDays).toBeUndefined()
     d.moments[0]!.delaySeconds = '0'
     d.moments[1]!.delaySeconds = '60'
     expect(validateDisplay(d)['moments[0].delaySeconds']).toBeUndefined()
@@ -227,5 +262,30 @@ describe('pays et chemins du serveur', () => {
     expect(normalizeServerField('[2].chances')).toBe('[2].chances')
     expect(normalizeServerField('goldSources[0].chances')).toBe('[0].chances')
     expect(normalizeServerField('prizes[2].probabilityBp')).toBe('prizes[2].probabilityBp')
+  })
+})
+
+describe('affichage du pourcentage et lecture défensive', () => {
+  it('une décimale, 100 seulement si c’est exact', () => {
+    expect(formatWinPercent(78.4)).toBe('78,4')
+    expect(formatWinPercent(48)).toBe('48,0')
+    expect(formatWinPercent(99.96)).toBe('99,9')
+    expect(formatWinPercent(99.999)).toBe('99,9')
+    expect(formatWinPercent(100)).toBe('100')
+  })
+  it('le message d’attente dit « 5 min »', () => {
+    const d = wheelDraftFrom('normal', WHEELS.normal)
+    d.cooldownValue = '4'
+    d.cooldownUnit = 'min'
+    expect(validateWheel('normal', d).cooldownMinutes).toContain('5 min')
+    expect(validateWheel('normal', d).cooldownMinutes).not.toContain('0,08')
+  })
+  it('listes absentes = listes vides', () => {
+    const w = normalizeWheels({})
+    expect(w.normal.prizes).toEqual([])
+    expect(w.gold.prizes).toEqual([])
+    expect([w.objectives, w.goldSources, w.countries, w.display.moments]).toEqual([[], [], [], []])
+    expect(normalizeWheels(undefined).display.maxPerDay).toBe(0)
+    expect(normalizeWheelStats({ month: '2027-01' } as never)).toMatchObject({ moments: [], suspicious: [] })
   })
 })

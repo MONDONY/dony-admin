@@ -1,8 +1,8 @@
 import { parseDecimalInput } from '@/features/commission-grid/utils/grid'
 import type {
-  CountrySetting, DisplayContent, DisplayFrequency, DisplayMoment, DisplaySettings, GoldSourceSetting,
-  GoldSourceType, GoldWheel, NormalWheel, ObjectiveSetting, ObjectiveType, PrizeAudience, PrizeType,
-  Wheel, WheelKind, WheelPrize, WheelSectionBodies,
+  CountrySetting, DisplayContent, DisplayFrequency, DisplayMoment, DisplaySettings,
+  GoldSourceType, GoldWheel, NormalWheel, ObjectiveType, PrizeAudience, PrizeType,
+  Wheel, WheelKind, WheelPrize, WheelSectionBodies, WheelStats, WheelsSettings,
 } from '@/features/rewards/types/wheel'
 
 /**
@@ -147,7 +147,7 @@ export function wheelBody<K extends WheelKind>(kind: K, d: WheelDraft): WheelSec
   return body as WheelSectionBodies[K]
 }
 
-const AUDIENCE_LABELS: Record<PrizeAudience, string> = { ALL: 'tous', SENDER: 'expéditeurs', TRAVELER: 'voyageurs' }
+const AUDIENCE_LABELS: Record<'SENDER' | 'TRAVELER', string> = { SENDER: 'expéditeurs', TRAVELER: 'voyageurs' }
 
 export function validateWheel(kind: WheelKind, d: WheelDraft): WheelErrors {
   const e: WheelErrors = {}
@@ -155,12 +155,15 @@ export function validateWheel(kind: WheelKind, d: WheelDraft): WheelErrors {
   if (kind === 'normal') {
     const minutes = cooldownToMinutes(d.cooldownValue, d.cooldownUnit)
     if (minutes === null || minutes < 5 || minutes > 43_200) {
-      e.cooldownMinutes = 'Attente : de 5 minutes (0,08 h) à 30 jours (720 h), en nombre exact de minutes.'
+      e.cooldownMinutes = 'Attente : de 5 min à 720 h (30 jours), en nombre exact de minutes.'
     }
   }
   if (!intIn(d.monthlyWinCap, 1, 100)) e.monthlyWinCap = range('Gains par mois', 1, 100)
-  if (kind === 'gold' && !intIn(d.monthlyWalletWinCap, 1, 100)) {
-    e.monthlyWalletWinCap = range('Gains en solde par mois', 1, 100)
+  if (kind === 'gold') {
+    if (!intIn(d.monthlyWalletWinCap, 1, 100)) e.monthlyWalletWinCap = range('Gains en solde par mois', 1, 100)
+    else if (intIn(d.monthlyWinCap, 1, 100) && num(d.monthlyWalletWinCap) > num(d.monthlyWinCap)) {
+      e.monthlyWalletWinCap = 'Gains en solde : au plus le nombre de gains par mois.'
+    }
   }
   if (!intIn(d.minAge, 18, 99)) e.minAge = range('Âge minimum', 18, 99)
   if (!intIn(d.chancesExpiryDays, 1, 365)) e.chancesExpiryDays = range('Expiration des chances', 1, 365)
@@ -183,15 +186,16 @@ export function validateWheel(kind: WheelKind, d: WheelDraft): WheelErrors {
     if (bp === null || bp < 1 || bp > BP_FULL) e[`${key}.probabilityBp`] = 'Probabilité : de 0,01 % à 100 %, deux décimales au plus.'
   })
 
-  const active = d.prizes.filter(p => p.active)
-  if (active.length > MAX_ACTIVE_PRIZES) {
-    e.prizes = `${active.length} lots actifs : ${MAX_ACTIVE_PRIZES} au plus. Éteignez-en ou retirez-en.`
-  } else {
-    // « Tous » compte dans chaque public ; 100 % pile est refusé : « perdu » doit rester possible.
-    const over = (['SENDER', 'TRAVELER'] as const).filter(a => activeBp(d.prizes, a) >= BP_FULL)
-    if (over.length) {
-      e.prizes = `Le total des lots actifs atteint 100 % pour les ${over.map(a => AUDIENCE_LABELS[a]).join(' et les ')} : laissez une chance de perdre.`
-    }
+  // « Tous » compte dans chaque public, pour le nombre de lots comme pour la somme.
+  const audiences = ['SENDER', 'TRAVELER'] as const
+  const names = (list: readonly ('SENDER' | 'TRAVELER')[]) => list.map(a => AUDIENCE_LABELS[a]).join(' et les ')
+  const tooMany = audiences.filter(a => activeCount(d.prizes, a) > MAX_ACTIVE_PRIZES)
+  // 100 % pile est refusé : « perdu » doit rester possible.
+  const tooLikely = audiences.filter(a => activeBp(d.prizes, a) >= BP_FULL)
+  if (tooMany.length) {
+    e.prizes = `Plus de ${MAX_ACTIVE_PRIZES} lots actifs pour les ${names(tooMany)} (« Tous » compte pour chacun) : éteignez-en ou retirez-en.`
+  } else if (tooLikely.length) {
+    e.prizes = `Le total des lots actifs atteint 100 % pour les ${names(tooLikely)} : laissez une chance de perdre.`
   }
   return e
 }
@@ -203,6 +207,11 @@ function activeBp(prizes: PrizeDraft[], audience: 'SENDER' | 'TRAVELER'): number
   return prizes
     .filter(p => p.active && (p.audience === 'ALL' || p.audience === audience))
     .reduce((sum, p) => sum + (percentTextToBp(p.probability) ?? 0), 0)
+}
+
+/** Nombre de lots actifs pour ce public, « tous » compris. */
+function activeCount(prizes: PrizeDraft[], audience: 'SENDER' | 'TRAVELER'): number {
+  return prizes.filter(p => p.active && (p.audience === 'ALL' || p.audience === audience)).length
 }
 
 /** « Perdu » : le reste jusqu'à 100 %, par public quand les deux diffèrent. */
@@ -218,6 +227,12 @@ export function lostRows(prizes: PrizeDraft[]): { audience: PrizeAudience; bp: n
 export function seriesWinPercent(chances: number, lostBp: number): number | null {
   if (!isInt(chances) || chances < 1) return null
   return 100 * (1 - Math.pow(Math.max(0, lostBp) / BP_FULL, chances))
+}
+
+/** « 78,4 » ; 100 seulement quand perdre est impossible, jamais par arrondi (99,96 s'affiche 99,9). */
+export function formatWinPercent(percent: number): string {
+  if (percent >= 100) return '100'
+  return Math.min(99.9, Math.round(percent * 10) / 10).toFixed(1).replace('.', ',')
 }
 
 /** Solde moyen offert par une série or d'un voyageur, en euros (les codes promo ne sont pas chiffrés). */
@@ -245,15 +260,11 @@ export interface ChancesRowDraft<T extends string> { type: T; chances: string; a
 export type ObjectiveDraft = ChancesRowDraft<ObjectiveType>
 export type GoldSourceDraft = ChancesRowDraft<GoldSourceType>
 
-export function objectivesDraftFrom(rows: ObjectiveSetting[]): ObjectiveDraft[]
-export function objectivesDraftFrom(rows: GoldSourceSetting[]): GoldSourceDraft[]
-export function objectivesDraftFrom(rows: (ObjectiveSetting | GoldSourceSetting)[]) {
+export function objectivesDraftFrom<T extends string>(rows: { type: T; chances: number; active: boolean }[]): ChancesRowDraft<T>[] {
   return rows.map(r => ({ type: r.type, chances: text(r.chances), active: r.active }))
 }
 
-export function objectivesBody(rows: ObjectiveDraft[]): ObjectiveSetting[]
-export function objectivesBody(rows: GoldSourceDraft[]): GoldSourceSetting[]
-export function objectivesBody(rows: ChancesRowDraft<string>[]) {
+export function objectivesBody<T extends string>(rows: ChancesRowDraft<T>[]): { type: T; chances: number; active: boolean }[] {
   return rows.map(r => ({ type: r.type, chances: num(r.chances), active: r.active }))
 }
 
@@ -299,10 +310,9 @@ export function displayBody(d: DisplayDraft): DisplaySettings {
 
 export function validateDisplay(d: DisplayDraft): WheelErrors {
   const e: WheelErrors = {}
-  const atLeastOne = (what: string) => `${what} : un nombre entier d’au moins 1.`
-  if (!intIn(d.maxPerDay, 1, Number.MAX_SAFE_INTEGER)) e.maxPerDay = atLeastOne('Affichages par jour')
-  if (!intIn(d.laterBeforePause, 1, Number.MAX_SAFE_INTEGER)) e.laterBeforePause = atLeastOne('« Plus tard » de suite')
-  if (!intIn(d.pauseDays, 1, Number.MAX_SAFE_INTEGER)) e.pauseDays = atLeastOne('Durée de la pause')
+  if (!intIn(d.maxPerDay, 1, 20)) e.maxPerDay = range('Affichages par jour', 1, 20)
+  if (!intIn(d.laterBeforePause, 1, 20)) e.laterBeforePause = range('« Plus tard » de suite', 1, 20)
+  if (!intIn(d.pauseDays, 1, 90)) e.pauseDays = range('Durée de la pause', 1, 90)
   d.moments.forEach((m, i) => {
     if (!intIn(m.delaySeconds, 0, 60)) e[`moments[${i}].delaySeconds`] = range('Délai en secondes', 0, 60)
     if (m.content === 'GOLD' && m.moment !== 'DELIVERY_CONFIRMED') {
@@ -322,4 +332,25 @@ export function countriesBody(rows: CountrySetting[]): WheelSectionBodies['count
 /** `objectives[2].chances` et `[2].chances` désignent la même ligne : on garde la forme sans nom de section. */
 export function normalizeServerField(field: string): string {
   return field.replace(/^(?:objectives|goldSources|gold-sources|countries)(?=\[)/, '')
+}
+
+// ── Lecture défensive du GET ──────────────────────────────────────────────────
+
+const BLANK_COMMON = { active: false, chances: 0, monthlyWinCap: 0, minAge: 0, chancesExpiryDays: 0 }
+
+/** Les champs nuls sont ABSENTS du JSON : une liste manquante est une liste vide, jamais une erreur. */
+export function normalizeWheels(raw: Partial<WheelsSettings> | null | undefined): WheelsSettings {
+  const r = raw ?? {}
+  return {
+    normal: { ...BLANK_COMMON, cooldownMinutes: 0, ...r.normal, prizes: r.normal?.prizes ?? [] },
+    gold: { ...BLANK_COMMON, monthlyWalletWinCap: 0, ...r.gold, prizes: r.gold?.prizes ?? [] },
+    objectives: r.objectives ?? [],
+    goldSources: r.goldSources ?? [],
+    countries: r.countries ?? [],
+    display: { maxPerDay: 0, laterBeforePause: 0, pauseDays: 0, ...r.display, moments: r.display?.moments ?? [] },
+  }
+}
+
+export function normalizeWheelStats(raw: WheelStats): WheelStats {
+  return { ...raw, moments: raw.moments ?? [], suspicious: raw.suspicious ?? [] }
 }

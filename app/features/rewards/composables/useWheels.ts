@@ -5,7 +5,7 @@ import type {
   CountrySetting, DraftSection, GoldWheel, NormalWheel, WheelKind, WheelSection, WheelStats, WheelsSettings,
 } from '@/features/rewards/types/wheel'
 import {
-  countriesBody, displayBody, displayDraftFrom, normalizeServerField, objectivesBody, objectivesDraftFrom,
+  countriesBody, displayBody, displayDraftFrom, normalizeServerField, normalizeWheelStats, normalizeWheels, objectivesBody, objectivesDraftFrom,
   validateChances, validateDisplay, validateWheel, wheelBody, wheelDraftFrom,
   type DisplayDraft, type GoldSourceDraft, type ObjectiveDraft, type WheelDraft, type WheelErrors,
 } from '@/features/rewards/lib/wheelForm'
@@ -76,11 +76,18 @@ function renderedKeys(section: DraftSection, d: WheelDrafts): Set<string> {
   }
   switch (section) {
     case 'normal':
-    case 'gold':
-      ['chances', 'cooldownMinutes', 'monthlyWinCap', 'monthlyWalletWinCap', 'minAge', 'chancesExpiryDays', 'prizes']
-        .forEach(k => keys.add(k))
-      rows(d[section].prizes.length, ['percent', 'amount', 'validityDays', 'probabilityBp', 'audience', 'type'], 'prizes')
+    case 'gold': {
+      const own = section === 'normal' ? 'cooldownMinutes' : 'monthlyWalletWinCap'
+      ;['chances', own, 'monthlyWinCap', 'minAge', 'chancesExpiryDays', 'prizes'].forEach(k => keys.add(k))
+      // Seuls les champs réellement affichés pour la ligne : le public n'existe que sur la roue en or,
+      // pourcentage et validité que pour un code, montant que pour le solde.
+      d[section].prizes.forEach((p, i) => {
+        const shown = ['probabilityBp', 'type', ...(p.type === 'WALLET' ? ['amount'] : ['percent', 'validityDays']),
+          ...(section === 'gold' ? ['audience'] : [])]
+        shown.forEach(f => keys.add(`prizes[${i}].${f}`))
+      })
       break
+    }
     case 'objectives': rows(d.objectives.length, ['chances']); break
     case 'goldSources': rows(d.goldSources.length, ['chances']); break
     case 'display':
@@ -151,7 +158,7 @@ export function useWheels() {
     statsError.value = null
     statsUnavailable.value = false
     try {
-      stats.value = await wheelsService.stats()
+      stats.value = normalizeWheelStats(await wheelsService.stats())
     } catch (e) {
       stats.value = null
       if (isEndpointMissing(e)) statsUnavailable.value = true
@@ -164,8 +171,8 @@ export function useWheels() {
     error.value = null
     try {
       const [settings] = await Promise.all([wheelsService.get(), loadStats()])
-      saved.value = settings
-      drafts.value = draftsFrom(settings)
+      saved.value = normalizeWheels(settings)
+      drafts.value = draftsFrom(saved.value)
       unavailable.value = false
       loaded.value = true
     } catch (e) {
@@ -179,8 +186,8 @@ export function useWheels() {
   /** Enregistre une section déjà validée ; remplace son brouillon par ce que le back a gardé. */
   async function putSection(section: DraftSection, body: ReturnType<typeof bodyOf>): Promise<boolean> {
     try {
-      const res = await wheelsService.update(ROUTES[section], body as never)
-      saved.value = { ...saved.value!, [section]: res } as WheelsSettings
+      const res = await wheelsService.update(ROUTES[section], body)
+      saved.value = normalizeWheels({ ...saved.value!, [section]: res } as WheelsSettings)
       const fresh = draftsFrom(saved.value)
       drafts.value = { ...drafts.value, [section]: fresh[section] }
       return true
@@ -237,8 +244,8 @@ export function useWheels() {
     try {
       const current = draftsFrom(saved.value)[kind]
       const body = wheelBody(kind, { ...current, active: false })
-      const res = await wheelsService.update(kind, body as never)
-      saved.value = { ...saved.value, [kind]: res } as WheelsSettings
+      const res = await wheelsService.update(kind, body)
+      saved.value = normalizeWheels({ ...saved.value, [kind]: res } as WheelsSettings)
       drafts.value[kind].active = false
       await nextTick()
       message.value = kind === 'gold' ? 'Roue en or arrêtée.' : 'Roue normale arrêtée.'

@@ -14,12 +14,16 @@ const countries = defineModel<CountrySetting[]>('countries', { required: true })
 
 const pending = ref<CountrySetting | null>(null)
 
+/** Remplace la liste au lieu de modifier un pays : le brouillon appartient au parent. */
+function setOpen(callingCode: string, open: boolean) {
+  countries.value = countries.value.map(c => (c.callingCode === callingCode ? { ...c, open } : c))
+}
 function toggle(c: CountrySetting, open: boolean) {
   if (open && c.legalStatus !== 'OPEN') pending.value = c
-  else c.open = open
+  else setOpen(c.callingCode, open)
 }
 function confirmOpen() {
-  if (pending.value) pending.value.open = true
+  if (pending.value) setOpen(pending.value.callingCode, true)
   pending.value = null
 }
 </script>

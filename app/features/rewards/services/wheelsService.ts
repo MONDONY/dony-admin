@@ -10,7 +10,7 @@ export const wheelsService = {
    * Remplace une section ; la réponse est la section enregistrée.
    * 422 `reward-settings-invalid` avec le chemin du champ fautif dans `field`.
    */
-  update<S extends WheelSection>(section: S, body: WheelSectionBodies[S]): Promise<unknown> {
+  update(section: WheelSection, body: WheelSectionBodies[WheelSection]): Promise<unknown> {
     return useApi()<unknown>(`/admin/rewards/wheels/${section}`, { method: 'PUT', body })
   },
   /** `month` = `2027-01` ; absent = mois en cours. */

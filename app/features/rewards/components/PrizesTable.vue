@@ -4,7 +4,7 @@ import WheelInput from '@/features/rewards/components/WheelInput.vue'
 import WheelSwitch from '@/features/rewards/components/WheelSwitch.vue'
 import { AUDIENCE_LABELS } from '@/features/rewards/lib/wheelLabels'
 import {
-  bpToPercentText, goldSeriesCostEur, lostRows, newPrize, prizeLabel, seriesWinPercent,
+  bpToPercentText, formatWinPercent, goldSeriesCostEur, lostRows, newPrize, prizeLabel, seriesWinPercent,
   type WheelDraft, type WheelErrors,
 } from '@/features/rewards/lib/wheelForm'
 import { formatAmount } from '@/features/commission-grid/utils/grid'
@@ -136,7 +136,7 @@ const goldCost = computed(() => (props.kind === 'gold' ? goldSeriesCostEur(chanc
       <p v-for="w in wins" :key="w.audience" data-test="wheel-win-chance">
         <template v-if="w.percent !== null">
           Avec ces réglages, une série de {{ chances }} {{ chances > 1 ? 'chances' : 'chance' }}<template v-if="w.audience !== 'ALL'"> pour les {{ AUDIENCE_LABELS[w.audience].toLowerCase() }}</template>
-          a <strong>{{ Math.round(w.percent) }} %</strong> de chances de donner un gain, avant les plafonds du mois.
+          a <strong>{{ formatWinPercent(w.percent) }} %</strong> de chances de donner un gain, avant les plafonds du mois.
         </template>
         <template v-else>Renseignez un nombre de chances valide pour chiffrer une série.</template>
       </p>
