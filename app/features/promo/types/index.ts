@@ -2,7 +2,7 @@ export type PromoTarget = 'SENDER' | 'TRAVELER' | 'ANY'
 export type PromoStatus = 'ACTIVE' | 'DISABLED'
 /** Sens de `rate` côté back ; seul COMMISSION_PERCENT (part des frais Yadony) change l'affichage. */
 export type PromoDiscountKind = 'COMMISSION_POINTS' | 'PRICE_PERCENT' | 'COMMISSION_PERCENT'
-export type PromoOrigin = 'ADMIN' | 'REFERRAL_REWARD' | 'REFERRAL_WELCOME'
+export type PromoOrigin = 'ADMIN' | 'REFERRAL_REWARD' | 'REFERRAL_WELCOME' | 'WHEEL' | 'WHEEL_GOLD'
 /** Filtre d'origine envoyé au back (`origin=`) ; ALL = pas de paramètre. */
 export type PromoOriginFilter = 'ALL' | 'ADMIN' | 'REFERRAL'
 
@@ -58,12 +58,16 @@ export const PROMO_ORIGIN_LABELS: Record<PromoOrigin, string> = {
   ADMIN: 'Créé par l\'admin',
   REFERRAL_REWARD: 'Parrainage : récompense du parrain',
   REFERRAL_WELCOME: 'Parrainage : bienvenue du filleul',
+  WHEEL: 'Roue des récompenses',
+  WHEEL_GOLD: 'Roue en or',
 }
 
-export const PROMO_ORIGIN_TONES: Record<PromoOrigin, 'neutral' | 'info' | 'success'> = {
+export const PROMO_ORIGIN_TONES: Record<PromoOrigin, 'neutral' | 'info' | 'success' | 'warning'> = {
   ADMIN: 'neutral',
   REFERRAL_REWARD: 'success',
   REFERRAL_WELCOME: 'info',
+  WHEEL: 'info',
+  WHEEL_GOLD: 'warning',
 }
 
 export const PROMO_ORIGIN_FILTERS: { value: PromoOriginFilter; label: string }[] = [

@@ -54,6 +54,8 @@ describe('PromoTable', () => {
       { ...base, id: 'r1', code: 'AMINATA05', origin: 'REFERRAL_REWARD' as const, ownerUserId: 'u-1', ownerFirstName: 'Aminata', redeemedCount: 1 },
       { ...base, id: 'w1', code: 'MOUSSA05', origin: 'REFERRAL_WELCOME' as const, ownerUserId: 'u-2', ownerFirstName: 'Moussa', redeemedCount: 0 },
       { ...base, id: 'old', code: 'OLD', redeemedCount: 0 },
+      { ...base, id: 'wh', code: 'ROUE-AISS-7K2F', origin: 'WHEEL' as const, ownerUserId: 'u-3', ownerFirstName: 'Awa', redeemedCount: 0 },
+      { ...base, id: 'wg', code: 'ROUE-OR-1', origin: 'WHEEL_GOLD' as const, ownerUserId: 'u-4', ownerFirstName: 'Ibra', redeemedCount: 0 },
     ]
     const mountRows = () => mount(PromoTable, { props: { codes: rows, loading: false }, global: { stubs } })
 
@@ -63,6 +65,14 @@ describe('PromoTable', () => {
       expect(w.find('[data-test="origin-a1"]').text()).toBe('Créé par l\'admin')
       expect(w.find('[data-test="origin-r1"]').text()).toBe('Parrainage : récompense du parrain')
       expect(w.find('[data-test="origin-w1"]').text()).toBe('Parrainage : bienvenue du filleul')
+    })
+
+    it('nomme les codes de la roue normale et de la roue en or, non modifiables', () => {
+      const w = mountRows()
+      expect(w.find('[data-test="origin-wh"]').text()).toBe('Roue des récompenses')
+      expect(w.find('[data-test="origin-wg"]').text()).toBe('Roue en or')
+      expect(w.find('[data-test="edit-wh"]').exists()).toBe(false)
+      expect(w.find('[data-test="remove-wg"]').exists()).toBe(false)
     })
 
     it('traite l\'absence d\'origine (ancien back) comme ADMIN', () => {
