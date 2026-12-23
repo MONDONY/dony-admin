@@ -28,7 +28,7 @@ function stop() {
   <div class="grid gap-4 lg:grid-cols-3">
     <section class="rounded-card border border-border bg-surface p-5">
       <h2 class="font-display text-base font-semibold">Rythme du jeu</h2>
-      <p class="mb-3 text-sm text-text-muted">S’applique aux prochaines séries, sans mise à jour de l’app.</p>
+      <p class="mb-3 text-sm text-text-muted">Chances, attente et expiration valent pour les prochaines séries. Le plafond et l’âge s’appliquent dès le tour suivant.</p>
       <div class="flex flex-col gap-4">
         <WheelInput v-model="draft.chances" test-id="wheel-chances" label="Chances par série" :error="errors.chances" :disabled="disabled" />
         <WheelInput
@@ -50,7 +50,7 @@ function stop() {
         <WheelInput v-model="draft.minAge" test-id="wheel-min-age" label="Âge minimum" unit="ans" :error="errors.minAge" :disabled="disabled" />
         <WheelInput
           v-model="draft.chancesExpiryDays" test-id="wheel-expiry" label="Expiration d’une chance gagnée" unit="jours"
-          hint="Une chance gagnée n’est jamais retirée avant ce délai." :error="errors.chancesExpiryDays" :disabled="disabled"
+          hint="Une chance gagnée reste jouable jusque-là, sauf si le colis qui l’a donnée est annulé ou remboursé." :error="errors.chancesExpiryDays" :disabled="disabled"
         />
       </div>
     </section>
