@@ -72,7 +72,7 @@ const link = 'text-primary hover:underline focus-visible:outline focus-visible:o
           </td>
           <td class="px-4 py-3 text-sm tabular-nums" :data-test="`bid-net-${b.id}`">
             <div>{{ b.netEur == null ? '—' : formatMajorAmount(b.netEur, b.currency) }}</div>
-            <div class="text-xs text-text-muted">{{ bidPaymentMethodLabel(b.paymentMethod) }}</div>
+            <div class="text-xs text-text-muted">{{ bidPaymentMethodLabel(b.paymentMethod, b.parcelKind === 'SHOPPING') }}</div>
           </td>
           <td class="px-4 py-3">
             <div class="flex flex-wrap items-center gap-1">

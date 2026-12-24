@@ -6,7 +6,7 @@ import { formatDay } from '@/features/bids/lib/bidLabels'
 import { formatInstant } from '@/features/user-profile/lib/formatInstant'
 import { serverDateIso } from '@/lib/serverDate'
 
-/** Frise d'étapes du colis (Créé → Livré), avec un bandeau pour les fins anticipées. */
+/** Frise d'étapes du colis (Créé → Livré, sans « Payé » en espèces), avec un bandeau pour les fins anticipées. */
 const props = defineProps<{ bid: AdminBidDetail }>()
 const model = computed(() => bidStepper(props.bid))
 
@@ -25,7 +25,7 @@ const DOT: Record<BidStep['state'], string> = {
 
 <template>
   <div class="rounded-card bg-surface-elevated px-3 py-4">
-    <ol class="grid grid-cols-6 gap-1" role="list" aria-label="Étapes du colis" data-test="bid-stepper">
+    <ol :class="['grid gap-1', model.steps.length === 5 ? 'grid-cols-5' : 'grid-cols-6']" role="list" aria-label="Étapes du colis" data-test="bid-stepper">
       <li
         v-for="(s, i) in model.steps" :key="s.id" :data-test="`step-${s.id}`" :data-state="s.state"
         :aria-current="s.state === 'current' ? 'step' : undefined"

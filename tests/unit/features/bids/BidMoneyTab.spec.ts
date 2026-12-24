@@ -53,6 +53,9 @@ describe('BidMoneyTab', () => {
   it('moneyTab_emptyMessages', () => {
     expect(mountTab({ ...fullBid, money: null, paymentMethod: 'CASH' } as AdminBidDetail).find('[data-test="money-empty"]').text())
       .toBe('Paiement en espèces à la remise : aucun paiement en ligne pour ce colis.')
+    const shopping = mountTab({ ...fullBid, money: null, paymentMethod: 'CASH', shopping: { state: 'CONSENTED', addressStatus: 'MASKED' } } as AdminBidDetail)
+    expect(shopping.find('[data-test="money-empty"]').text()).toBe('Paiement en espèces à la livraison : aucun paiement en ligne pour ce colis.')
+    expect(shopping.find('[data-test="money-method"]').text()).toBe('Espèces à la livraison')
     expect(mountTab({ ...fullBid, money: null } as AdminBidDetail).find('[data-test="money-empty"]').text())
       .toBe('Aucun paiement en ligne enregistré pour ce colis.')
     expect(mountTab(legacyBid).find('[data-test="money-empty"]').text()).toBe('Détail du paiement non disponible pour l’instant.')

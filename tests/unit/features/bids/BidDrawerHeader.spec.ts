@@ -28,6 +28,11 @@ describe('BidDrawerHeader', () => {
     expect(w.find('[data-test="bid-copy-tracking"]').text()).toBe('Copié')
   })
 
+  it('achat en ligne : la phrase parle de l’achat attendu, pas d’une remise', () => {
+    const w = mountHeader({ bid: bid({ shopping: { state: 'CONSENTED', addressStatus: 'MASKED' } }) })
+    expect(w.find('[data-test="bid-phrase"]').text()).toBe('Accepté par le voyageur, l’achat n’est pas encore arrivé chez lui.')
+  })
+
   it('sans n° de suivi ni pays, motif de refus, bouton fermer', async () => {
     const w = mountHeader({ bid: bid({ trackingNumber: null, status: 'REJECTED', refusalReason: 'Trop lourd' }), countries: null })
     expect(w.find('[data-test="bid-tracking"]').text()).toBe('N° de suivi pas encore attribué')

@@ -57,8 +57,12 @@ export function bidStepper(bid: AdminBidDetail): BidStepperModel {
     // Pas de date pour « Payé » : `capturedAt` est la capture Stripe (à l'acceptation), pas l'autorisation.
     created: bid.createdAt, delivered: bid.milestones?.deliveredAt,
   }
-  const steps = STEPS.map((s, i): BidStep => {
-    const state = i < done ? 'done' : i === done && !ended ? 'current' : 'todo'
+  // Espèces : l'argent se donne de la main à la main, plus tard. Rien ne dit quand, l'étape « Payé » serait inventée.
+  const cash = bid.paymentMethod === 'CASH' && !paid
+  const shown = cash ? STEPS.filter(s => s.id !== 'paid') : STEPS
+  const reached = cash && done > 1 ? done - 1 : done
+  const steps = shown.map((s, i): BidStep => {
+    const state = i < reached ? 'done' : i === reached && !ended ? 'current' : 'todo'
     const at = state === 'todo' ? undefined : dates[s.id]
     return at ? { ...s, state, at } : { ...s, state }
   })
