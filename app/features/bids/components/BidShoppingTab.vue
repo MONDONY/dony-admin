@@ -42,6 +42,8 @@ const received = computed(() => {
   return `${at}, ${formatKg(reception.value?.weightKg) ?? 'non pesé'}`
 })
 const deferral = computed(() => s.value.deferral ?? null)
+/** Colis terminé : le back garde le report tel quel, on en parle au passé. */
+const ended = computed(() => s.value.state === 'CLOSED')
 const stray = computed(() => s.value.stray ?? null)
 
 // ---- Photos et captures : une série par bloc, ouvertes dans la visionneuse ----
@@ -50,7 +52,8 @@ function series(urls: (string | null | undefined)[] | null | undefined, caption:
 }
 const captureUrl = (c: AdminBidShoppingCapture | null | undefined) => (c?.status === 'AVAILABLE' ? c.url : null)
 const groups = computed<Record<string, PhotoViewerItem[]>>(() => ({
-  reception: series(reception.value?.photoUrls, `À la réception · ${formatDateTime(reception.value?.receivedAt) ?? '—'}`),
+  // Sans date : les photos d'un problème levé restent, à côté de celles de la réception conforme.
+  reception: series(reception.value?.photoUrls, 'À la réception'),
   stray: series(stray.value?.photoUrls, `Carton arrivé · ${formatDateTime(stray.value?.arrivedAt) ?? '—'}`),
   cart: series([captureUrl(s.value.cartCapture)], 'Capture du panier'),
   ...Object.fromEntries(orders.value.map(o => [`order-${o.id}`, series([captureUrl(o.capture)], 'Capture de la commande')])),
@@ -61,6 +64,11 @@ const viewer = ref<{ group: string; index: number } | null>(null)
 /** Relue à chaque rendu : une fiche rechargée renouvelle les URL signées sans fermer la visionneuse. */
 const viewerItems = computed(() => (viewer.value ? shown(viewer.value.group) : null))
 const returnFocusTo = ref<HTMLElement | null>(null)
+/** URL signées expirées : la fiche est relue, la visionneuse reste sur la photo affichée. */
+function reloadPhotos(index: number) {
+  if (viewer.value) viewer.value = { ...viewer.value, index }
+  emit('reload-bid')
+}
 function openViewer(group: string, index: number, e: MouseEvent) {
   returnFocusTo.value = e.currentTarget instanceof HTMLElement ? e.currentTarget : null
   viewer.value = { group, index }
@@ -80,7 +88,7 @@ const picture = 'h-full w-full object-cover outline outline-1 -outline-offset-1 
       <p v-if="problem.problemComment" class="mt-1 break-words text-pretty">« {{ problem.problemComment }} »</p>
       <p class="mt-1 text-xs text-text-muted tabular-nums">Par le voyageur, {{ formatDateTime(problem.receivedAt) ?? '—' }}</p>
       <div v-if="shown('reception').length" class="mt-3 flex flex-wrap gap-2">
-        <button v-for="(p, i) in shown('reception')" :key="p.url" type="button" data-test="shopping-photo" :class="thumb" :aria-label="`Agrandir la photo ${i + 1}`" @click="openViewer('reception', i, $event)">
+        <button v-for="(p, i) in shown('reception')" :key="i" type="button" data-test="shopping-photo" :class="thumb" :aria-label="`Agrandir la photo ${i + 1}`" @click="openViewer('reception', i, $event)">
           <img :src="p.url" alt="" loading="lazy" :class="picture">
         </button>
       </div>
@@ -136,6 +144,7 @@ const picture = 'h-full w-full object-cover outline outline-1 -outline-offset-1 
             </dd>
           </div>
           <div v-if="o.tracking"><dt class="text-text-muted">Suivi de la boutique</dt><dd><a :href="o.tracking" target="_blank" rel="noopener noreferrer" data-test="shopping-order-tracking" :class="link">Ouvrir le suivi</a></dd></div>
+          <div v-else-if="o.trackingMasked"><dt class="text-text-muted">Suivi de la boutique</dt><dd data-test="shopping-order-tracking-masked">Joint, réservé aux admins qui consultent les fiches utilisateur.</dd></div>
         </dl>
       </div>
     </section>
@@ -157,7 +166,7 @@ const picture = 'h-full w-full object-cover outline outline-1 -outline-offset-1 
       </dl>
       <template v-if="reception && !problem">
         <div v-if="shown('reception').length" class="mt-3 flex flex-wrap gap-2">
-          <button v-for="(p, i) in shown('reception')" :key="p.url" type="button" data-test="shopping-photo" :class="thumb" :aria-label="`Agrandir la photo ${i + 1}`" @click="openViewer('reception', i, $event)">
+          <button v-for="(p, i) in shown('reception')" :key="i" type="button" data-test="shopping-photo" :class="thumb" :aria-label="`Agrandir la photo ${i + 1}`" @click="openViewer('reception', i, $event)">
             <img :src="p.url" alt="" loading="lazy" :class="picture">
           </button>
         </div>
@@ -168,10 +177,13 @@ const picture = 'h-full w-full object-cover outline outline-1 -outline-offset-1 
     <section v-if="deferral" :class="card" data-test="shopping-deferral" aria-labelledby="shopping-deferral-title">
       <h3 id="shopping-deferral-title" class="mb-1 font-semibold">Report</h3>
       <p class="text-pretty tabular-nums">
-        {{ deferral.deferredAt ? `Resté à quai depuis le ${formatDateTime(deferral.deferredAt) ?? '—'}.` : 'Ajouté à un autre voyage.' }}
+        <template v-if="!deferral.deferredAt">Ajouté à un autre voyage.</template>
+        <template v-else>{{ ended ? 'Était resté' : 'Resté' }} à quai depuis le {{ formatDateTime(deferral.deferredAt) ?? '—' }}.</template>
         <template v-if="deferral.count > 1">Reporté {{ deferral.count }} fois.</template>
       </p>
-      <p v-if="deferral.waitChosenAt" class="text-text-muted text-pretty tabular-nums">L’expéditeur attend le prochain voyage (choisi le {{ formatDateTime(deferral.waitChosenAt) ?? '—' }}).</p>
+      <p v-if="deferral.waitChosenAt" class="text-text-muted text-pretty tabular-nums">
+        L’expéditeur {{ ended ? 'avait choisi d’attendre' : 'attend' }} le prochain voyage ({{ formatDateTime(deferral.waitChosenAt) ?? '—' }}).
+      </p>
     </section>
 
     <section v-if="stray" data-test="shopping-stray" class="rounded-card border border-warning/30 bg-warning/5 p-4" aria-labelledby="shopping-stray-title">
@@ -179,7 +191,7 @@ const picture = 'h-full w-full object-cover outline outline-1 -outline-offset-1 
       <p class="text-pretty tabular-nums">Signalé le {{ formatDateTime(stray.arrivedAt) ?? '—' }} : l’achat ne partira plus avec ce colis.</p>
       <p v-if="stray.comment" class="mt-1 break-words text-pretty">« {{ stray.comment }} »</p>
       <div v-if="shown('stray').length" class="mt-3 flex flex-wrap gap-2">
-        <button v-for="(p, i) in shown('stray')" :key="p.url" type="button" data-test="shopping-photo" :class="thumb" :aria-label="`Agrandir la photo ${i + 1}`" @click="openViewer('stray', i, $event)">
+        <button v-for="(p, i) in shown('stray')" :key="i" type="button" data-test="shopping-photo" :class="thumb" :aria-label="`Agrandir la photo ${i + 1}`" @click="openViewer('stray', i, $event)">
           <img :src="p.url" alt="" loading="lazy" :class="picture">
         </button>
       </div>
@@ -189,7 +201,7 @@ const picture = 'h-full w-full object-cover outline outline-1 -outline-offset-1 
     <Teleport to="body">
       <PhotoViewer
         :items="viewerItems" :start-index="viewer?.index ?? 0" :return-focus-to="returnFocusTo" title="Achat en ligne" alt="Photo ou capture de l’achat"
-        @close="viewer = null" @reload="emit('reload-bid')"
+        @close="viewer = null" @reload="reloadPhotos"
       />
     </Teleport>
   </div>

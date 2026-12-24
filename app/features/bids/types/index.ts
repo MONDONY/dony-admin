@@ -96,6 +96,8 @@ export interface AdminBidShoppingItem {
 export interface AdminBidShoppingOrder {
   id: string; orderNumber?: string | null; amount?: number | null; currency?: string | null; orderedAt?: string | null
   expectedDeliveryDate?: string | null; trackingUrl?: string | null; capture?: AdminBidShoppingCapture | null
+  /** Un lien de suivi existe, réservé à USER_VIEW : la page du transporteur montre souvent où habite le voyageur. */
+  trackingMasked?: boolean | null
 }
 export interface AdminBidShoppingAddress {
   label?: string | null; street?: string | null; extra?: string | null; postalCode?: string | null; city?: string | null

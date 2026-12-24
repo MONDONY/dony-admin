@@ -84,8 +84,10 @@ describe('BidShoppingTab', () => {
   it('sans le droit de voir les fiches : adresse et captures dites réservées, aucune donnée affichée', () => {
     const w = mountTab({
       addressStatus: 'MASKED', address: undefined, cartCapture: { status: 'MASKED' },
-      orders: [{ ...ordered.orders![0]!, capture: { status: 'MASKED' } }],
+      orders: [{ ...ordered.orders![0]!, trackingUrl: undefined, trackingMasked: true, capture: { status: 'MASKED' } }],
     })
+    expect(text(w, 'shopping-order-tracking-masked')).toBe('Joint, réservé aux admins qui consultent les fiches utilisateur.')
+    expect(w.find('[data-test="shopping-order-tracking"]').exists()).toBe(false)
     expect(text(w, 'shopping-address')).toBe('Réservée aux admins qui consultent les fiches utilisateur.')
     expect(text(w, 'shopping-cart-capture')).toBe('Jointe, réservée aux admins qui consultent les fiches utilisateur.')
     expect(text(w, 'shopping-order-capture')).toBe('Jointe, réservée aux admins qui consultent les fiches utilisateur.')
@@ -118,6 +120,24 @@ describe('BidShoppingTab', () => {
     w.findComponent({ name: 'PhotoViewer' }).vm.$emit('close')
     await w.vm.$nextTick()
     expect(w.find('[data-test="viewer"]').exists()).toBe(false)
+  })
+
+  it('rechargement : la visionneuse reste sur la photo affichée, les vignettes gardent leur bouton', async () => {
+    const w = mountTab(problem)
+    const second = w.findAll('[data-test="shopping-photo"]')[1]!.element
+    await w.findAll('[data-test="shopping-photo"]')[0]!.trigger('click')
+    // Passé à la seconde photo dans la visionneuse, dont l'URL signée a expiré.
+    w.findComponent({ name: 'PhotoViewer' }).vm.$emit('reload', 1)
+    const renewed = { ...ordered, ...problem, reception: { ...problem.reception!, photoUrls: ['https://r2.test/p1?sig=9', 'https://r2.test/p2?sig=9'] } }
+    await w.setProps({ bid: { id: 'b1', shopping: renewed } as unknown as AdminBidDetail })
+    expect(w.find('[data-test="viewer"]').text()).toBe('2|1|https://r2.test/p2?sig=9')
+    expect(w.findAll('[data-test="shopping-photo"]')[1]!.element).toBe(second)
+  })
+
+  it('photos ajoutées en deux fois (problème levé) : jamais datées de la dernière réception', async () => {
+    const w = mountTab({ state: 'RECEIVED', reception: { receivedAt: '2026-12-30T15:42:00', weightKg: 1.5, conform: true, photoUrls: ['https://r2.test/p1?sig=1'], photosPurged: false } })
+    await w.find('[data-test="shopping-photo"]').trigger('click')
+    expect(w.findComponent({ name: 'PhotoViewer' }).props('items')).toEqual([{ url: 'https://r2.test/p1?sig=1', caption: 'À la réception' }])
   })
 
   it('problème : motif, mot du voyageur, date et photos en tête', async () => {
@@ -165,10 +185,21 @@ describe('BidShoppingTab', () => {
     expect(text(w, 'shopping-state')).toBe('Terminé')
     expect(text(w, 'shopping-deferral')).toContain('26 déc. 2026')
     expect(text(w, 'shopping-deferral')).toContain('2 fois')
-    expect(text(w, 'shopping-deferral')).toContain('attend le prochain voyage')
+    // Colis terminé : le back garde le report, le support ne doit pas croire le dossier ouvert.
+    expect(text(w, 'shopping-deferral')).toContain('Était resté à quai')
+    expect(text(w, 'shopping-deferral')).toContain('avait choisi d’attendre le prochain voyage')
+    expect(text(w, 'shopping-deferral')).not.toContain('attend le')
     expect(text(w, 'shopping-stray')).toContain('3 janv. 2027')
     expect(text(w, 'shopping-stray')).toContain('Un carton est là')
     expect(w.findAll('[data-test="shopping-stray"] [data-test="shopping-photo"]')).toHaveLength(1)
+  })
+
+  it('report en cours : au présent', () => {
+    const w = mountTab({ state: 'DEFERRED', deferral: { deferredAt: '2026-12-26T09:00:00', count: 1, waitChosenAt: '2026-12-27T10:00:00' } })
+    expect(text(w, 'shopping-state')).toBe('Reporté, pas encore reçu')
+    expect(text(w, 'shopping-deferral')).toContain('Resté à quai depuis le')
+    expect(text(w, 'shopping-deferral')).toContain('L’expéditeur attend le prochain voyage')
+    expect(text(w, 'shopping-deferral')).not.toContain('fois')
   })
 
   it('colis passé sur un autre voyage : le dit, sans date de report', () => {
@@ -196,6 +227,7 @@ describe('BidShoppingTab', () => {
     const w = mountTab({ orders: [{ id: 'o1', orderedAt: '2026-12-24T10:20:00', capture: { status: 'NONE' } }] })
     expect(text(w, 'shopping-order')).toContain('Numéro pas donné')
     expect(w.find('[data-test="shopping-order-tracking"]').exists()).toBe(false)
+    expect(w.find('[data-test="shopping-order-tracking-masked"]').exists()).toBe(false)
   })
 
   it('liens et images venus d’un utilisateur : `https:` seulement', () => {
