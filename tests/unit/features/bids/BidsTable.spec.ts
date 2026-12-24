@@ -45,6 +45,13 @@ describe('BidsTable', () => {
     expect(w.find('[data-test="bid-net-b3"]').text()).not.toContain('null')
   })
 
+  it('achat en ligne : pastille dans la colonne Colis, rien pour un colis ordinaire ou un ancien back', () => {
+    const w = mountTable({ bids: [{ ...bid, id: 'b4', parcelKind: 'SHOPPING' }, { ...bid, id: 'b5', parcelKind: 'STANDARD' }, { ...bid, id: 'b6' }] })
+    expect(w.find('[data-test="bid-shopping-b4"]').text()).toBe('Achat en ligne')
+    expect(w.find('[data-test="bid-shopping-b5"]').exists()).toBe(false)
+    expect(w.find('[data-test="bid-shopping-b6"]').exists()).toBe(false)
+  })
+
   it('empty state', () => {
     expect(mountTable({ bids: [] }).text()).toMatch(/Aucun colis/i)
   })

@@ -6,6 +6,8 @@ export type BidView = 'ALL' | 'TODO' | 'ACTIVE' | 'RECENT' | 'COMPLETED' | 'CLOS
 export type BidSearchScope = 'ALL' | 'TRACKING' | 'SENDER' | 'TRAVELER' | 'RECIPIENT' | 'TRIP'
 export type BidAlertCode = 'DISPUTE_OPEN' | 'NO_SHOW' | 'PAYMENT_PENDING' | 'LATE'
 export type PhotoStage = 'CREATION' | 'DEPART' | 'TRANSIT' | 'ARRIVEE' | 'REFUSAL' | 'DISPUTE'
+/** Colis ordinaire, ou achat en ligne livré chez le voyageur (`ParcelKind` côté back). */
+export type ParcelKind = 'STANDARD' | 'SHOPPING'
 export type TimelineKind = 'SCAN' | 'PHOTO' | 'PAYMENT' | 'EVENT'
 
 export interface AdminBidListItem {
@@ -19,6 +21,8 @@ export interface AdminBidListItem {
   alert?: BidAlertCode | null
   /** N° de suivi et contenu du colis, si le back les expose dans la liste (sinon la table affiche « — »). */
   trackingNumber?: string | null; contentCategory?: string | null
+  /** Absent (`undefined`) : le back ne sait pas filtrer sur le type, le filtre n'est pas proposé. */
+  parcelKind?: ParcelKind | null
 }
 /** Trajet du colis : l'annonce du voyageur (back yadony-back « fiche colis »). */
 export interface AdminBidTrip {
@@ -80,6 +84,42 @@ export interface AdminBidDetail extends AdminBidListItem {
   /** null : pas le droit DISPUTE_VIEW ; undefined : ancien back. */
   incidents?: AdminBidIncidents | null
   alert?: BidAlertCode | null
+  /** Achat en ligne ; absent pour un colis ordinaire ou face à un ancien back. */
+  shopping?: AdminBidShopping | null
+}
+/** Capture d'écran d'une boutique : NONE, MASKED (droit manquant), AVAILABLE (`url` signée) ou PURGED. */
+export interface AdminBidShoppingCapture { status: string; url?: string | null }
+export interface AdminBidShoppingItem {
+  id: string; name: string; quantity: number; options?: string | null
+  priceAmount?: number | null; priceCurrency?: string | null; productUrl?: string | null; imageUrl?: string | null
+}
+export interface AdminBidShoppingOrder {
+  id: string; orderNumber?: string | null; amount?: number | null; currency?: string | null; orderedAt?: string | null
+  expectedDeliveryDate?: string | null; trackingUrl?: string | null; capture?: AdminBidShoppingCapture | null
+  /** Un lien de suivi existe, réservé à USER_VIEW : la page du transporteur montre souvent où habite le voyageur. */
+  trackingMasked?: boolean | null
+}
+export interface AdminBidShoppingAddress {
+  label?: string | null; street?: string | null; extra?: string | null; postalCode?: string | null; city?: string | null
+  country?: string | null; recipientName?: string | null
+}
+/** Achat en ligne d'un colis. Le back omet les champs vides (`undefined`). */
+export interface AdminBidShopping {
+  state: string; merchantName?: string | null; merchantCode?: string | null; expectedDeliveryDate?: string | null
+  consentAt?: string | null
+  /** NOT_GIVEN, MASKED (droit manquant), VISIBLE ou ERASED ; `address` seulement si VISIBLE. */
+  addressStatus: string; address?: AdminBidShoppingAddress | null; addressRevealedAt?: string | null
+  cartUrl?: string | null; cartCapture?: AdminBidShoppingCapture | null
+  items?: AdminBidShoppingItem[] | null; orders?: AdminBidShoppingOrder[] | null
+  /** Absent tant que le voyageur n'a rien déclaré. */
+  reception?: {
+    receivedAt?: string | null; weightKg?: number | null; conform?: boolean | null
+    problemReason?: string | null; problemComment?: string | null; photoUrls?: string[] | null; photosPurged?: boolean | null
+  } | null
+  /** Absent si le colis n'a jamais été reporté ; sans `deferredAt`, il a été ajouté à un autre voyage. */
+  deferral?: { deferredAt?: string | null; count: number; waitChosenAt?: string | null } | null
+  /** Carton arrivé alors que le colis est terminé. */
+  stray?: { arrivedAt?: string | null; comment?: string | null; photoUrls?: string[] | null; photosPurged?: boolean | null } | null
 }
 export interface AdminBidDisputeIncident {
   id: string; type: string | null; status: string | null; createdAt: string | null
@@ -115,7 +155,7 @@ export interface AdminAnnouncementPage { content: AdminAnnouncementListItem[]; t
 export interface BidsFilterState {
   status: BidStatusFilter; announcementId: string | null; query: string; scope: BidSearchScope
   view: BidView; paymentMethod: string | null; content: string; alert: BidAlertCode | null
-  dateFrom: string | null; dateTo: string | null
+  dateFrom: string | null; dateTo: string | null; parcelKind: ParcelKind | null
 }
 export interface AdminBidCounts {
   todo: number; active: number; recent: number; completed: number; closed: number; all: number

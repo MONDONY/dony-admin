@@ -11,6 +11,7 @@ function buildCommonQuery(f: BidsFilterState): Record<string, string | number> {
   if (f.scope && f.scope !== 'ALL') q.scope = f.scope
   if (f.paymentMethod) q.paymentMethod = f.paymentMethod
   if (f.content.trim()) q.content = f.content.trim()
+  if (f.parcelKind) q.parcelKind = f.parcelKind
   if (f.dateFrom) q.dateFrom = f.dateFrom + 'T00:00:00'
   if (f.dateTo) q.dateTo = f.dateTo + 'T23:59:59'
   return q

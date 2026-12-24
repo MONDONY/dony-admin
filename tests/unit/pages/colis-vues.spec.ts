@@ -363,6 +363,29 @@ describe('/colis : vues rapides et recherche', () => {
     expect(bids.counts).toHaveBeenCalledTimes(4)
   })
 
+  it('type de colis : liste, nombres et URL suivent, la puce le retire', async () => {
+    bids.listBids.mockResolvedValue({ ...EMPTY, content: [{ ...row, parcelKind: 'SHOPPING' }], totalElements: 1, totalPages: 1 })
+    const w = await mountPage()
+    await w.find('[data-test="filter-parcel-kind"]').setValue('SHOPPING')
+    await flushPromises()
+    expect(lastList()).toMatchObject({ parcelKind: 'SHOPPING' })
+    expect(bids.counts).toHaveBeenCalledTimes(2)
+    expect(route.query).toMatchObject({ parcelKind: 'SHOPPING' })
+    expect(w.text()).toContain('Type : Achat en ligne')
+    await w.find('[data-test="active-chip-parcelKind-remove"]').trigger('click')
+    await flushPromises()
+    expect(lastList().parcelKind).toBeNull()
+    expect(route.query).not.toHaveProperty('parcelKind')
+  })
+
+  it('type de colis : un back qui ne le renvoie pas n’a pas pu filtrer, le filtre est retiré', async () => {
+    route.query = { parcelKind: 'SHOPPING' }
+    const w = await mountPage()
+    expect(w.find('[data-test="filter-parcel-kind"]').exists()).toBe(false)
+    expect(w.text()).not.toContain('Type : Achat en ligne')
+    expect(route.query).not.toHaveProperty('parcelKind')
+  })
+
   it('bidChanged_reloadsCounts', async () => {
     route.query = { open: BID }
     const w = await mountPage()

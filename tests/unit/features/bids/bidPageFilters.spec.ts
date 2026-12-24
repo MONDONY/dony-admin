@@ -3,7 +3,7 @@ import { readFilters } from '@/lib/urlFilters'
 import { BID_PAYMENT_METHODS, BID_URL_FILTERS, BID_SEARCH_SCOPES, bidActiveChips, bidDrawerSection, bidEmptyState, bidInitialView, exactParcelId, searchFromSuggestion } from '@/features/bids/lib/bidPageFilters'
 import type { AdminBidSuggest, BidsFilterState } from '@/features/bids/types/index'
 
-const base = (): BidsFilterState => ({ status: 'TOUS', announcementId: null, query: '', scope: 'ALL', view: 'ALL', paymentMethod: null, content: '', alert: null, dateFrom: null, dateTo: null })
+const base = (): BidsFilterState => ({ status: 'TOUS', announcementId: null, query: '', scope: 'ALL', view: 'ALL', paymentMethod: null, content: '', alert: null, dateFrom: null, dateTo: null, parcelKind: null })
 const suggest = (parcels: AdminBidSuggest['parcels']): AdminBidSuggest => ({ senders: [], travelers: [], recipients: [], trips: [], parcels })
 
 describe('bidPageFilters', () => {
@@ -15,7 +15,7 @@ describe('bidPageFilters', () => {
     expect(readFilters({ paymentMethod: 'MOBILE_MONEY' }, BID_URL_FILTERS).paymentMethod).toBe('MOBILE_MONEY')
   })
   it('bidDrawerSection : seuls les onglets non par défaut du tiroir passent, Résumé et inconnus donnent null', () => {
-    expect(['tracking', 'money', 'chat', 'incidents'].map(bidDrawerSection)).toEqual(['tracking', 'money', 'chat', 'incidents'])
+    expect(['shopping', 'tracking', 'money', 'chat', 'incidents'].map(bidDrawerSection)).toEqual(['shopping', 'tracking', 'money', 'chat', 'incidents'])
     expect(bidDrawerSection('summary')).toBeNull()
     expect(bidDrawerSection('javascript:x')).toBeNull()
     expect(bidDrawerSection(['money'])).toBeNull()
@@ -42,6 +42,15 @@ describe('bidPageFilters', () => {
       { key: 'content', label: 'Contenu : livres' },
       { key: 'alert', label: 'Alerte : En retard' },
     ])
+  })
+
+  it('type de colis : puce, valeurs de l’URL et vue par défaut', () => {
+    expect(bidActiveChips({ ...base(), parcelKind: 'SHOPPING' })).toEqual([{ key: 'parcelKind', label: 'Type : Achat en ligne' }])
+    expect(bidActiveChips({ ...base(), parcelKind: 'STANDARD' })).toEqual([{ key: 'parcelKind', label: 'Type : Colis ordinaire' }])
+    expect(readFilters({ parcelKind: 'SHOPPING' }, BID_URL_FILTERS).parcelKind).toBe('SHOPPING')
+    expect(readFilters({ parcelKind: 'PIRATE' }, BID_URL_FILTERS).parcelKind ?? null).toBeNull()
+    expect(bidInitialView({ parcelKind: 'SHOPPING' })).toBe('ALL')
+    expect(bidInitialView({ parcelKind: 'PIRATE' })).toBe('TODO')
   })
 
   it('recherche sans portée, période ouverte d’un côté, carte', () => {

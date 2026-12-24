@@ -49,6 +49,14 @@ describe('useAdminBids', () => {
   })
 
   const emptyPage = { content: [], totalElements: 0, totalPages: 0, number: 0, size: 20 }
+  it('setParcelKind filtre et revient à la première page ; resetFilters le retire', async () => {
+    svc.listBids.mockResolvedValue(emptyPage)
+    const b = useAdminBids(); await b.goToPage(3); await b.setParcelKind('SHOPPING')
+    expect(b.currentPage.value).toBe(0)
+    expect(svc.listBids).toHaveBeenLastCalledWith(expect.objectContaining({ parcelKind: 'SHOPPING' }), 0, 20)
+    await b.resetFilters()
+    expect(b.filters.parcelKind).toBeNull()
+  })
   it('setView_resetsPageAndReloads', async () => {
     svc.listBids.mockResolvedValue(emptyPage)
     const b = useAdminBids(); await b.goToPage(3); await b.setView('ACTIVE')

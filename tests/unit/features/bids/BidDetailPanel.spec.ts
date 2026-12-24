@@ -469,6 +469,27 @@ describe('BidDetailPanel', () => {
   })
 
   describe('coquille en onglets', () => {
+    it('achat en ligne : onglet après Résumé, seulement si la fiche porte ce bloc', async () => {
+      const shopping = { state: 'CONSENTED', merchantName: 'Zara', addressStatus: 'MASKED', items: [], orders: [] }
+      const w = mountPanel({ ...fullBid, incidents, shopping })
+      expect(tabIds(w)).toEqual(['bid-tab-summary', 'bid-tab-shopping', 'bid-tab-tracking', 'bid-tab-money', 'bid-tab-chat', 'bid-tab-incidents'])
+      expect(w.find('[data-test="bid-tab-shopping"]').text()).toBe('Achat en ligne')
+      await tab(w, 'shopping')
+      expect(w.emitted('update:section')!.at(-1)).toEqual(['shopping'])
+      expect(w.find('[data-test="bid-panel-shopping"] [data-test="shopping-merchant"]').text()).toBe('Zara')
+      w.findComponent({ name: 'BidShoppingTab' }).vm.$emit('reload-bid')
+      expect(w.emitted('resynced')).toHaveLength(1)
+    })
+
+    it('colis ordinaire ou ancien back : pas d’onglet Achat en ligne, un lien vers lui montre Résumé', () => {
+      for (const shopping of [undefined, null]) {
+        const w = mountPanel({ ...fullBid, shopping }, { section: 'shopping' })
+        expect(tabIds(w)).not.toContain('bid-tab-shopping')
+        expect(w.find('[data-test="bid-panel-summary"]').exists()).toBe(true)
+        expect(w.emitted('update:section')).toEqual([['summary']])
+      }
+    })
+
     it('shell_showsFiveTabs_forAdmin : cinq onglets, Résumé par défaut, pastille rouge des incidents', async () => {
       const w = mountPanel({ ...fullBid, incidents })
       expect(tabIds(w)).toEqual(['bid-tab-summary', 'bid-tab-tracking', 'bid-tab-money', 'bid-tab-chat', 'bid-tab-incidents'])

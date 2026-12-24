@@ -6,7 +6,7 @@ import type { BidsFilterState } from '@/features/bids/types/index'
 
 const UUID = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b'
 const baseFilters = (over: Partial<BidsFilterState> = {}): BidsFilterState => ({
-  status: 'TOUS', announcementId: null, query: '', scope: 'ALL', view: 'ALL', paymentMethod: null, content: '', alert: null, dateFrom: null, dateTo: null, ...over,
+  status: 'TOUS', announcementId: null, query: '', scope: 'ALL', view: 'ALL', paymentMethod: null, content: '', alert: null, dateFrom: null, dateTo: null, parcelKind: null, ...over,
 })
 
 describe('bidsAdminService', () => {
@@ -98,6 +98,15 @@ describe('bidsAdminService', () => {
     expect(url).toBe('/admin/bids/counts')
     expect(opts.query).toEqual({ query: 'x', scope: 'TRIP', paymentMethod: 'CASH', content: 'c', announcementId: 'an1', dateFrom: '2026-10-01T00:00:00' })
     expect(r.alerts.late).toBe(4)
+  })
+  it('type de colis : envoyé à la liste et aux nombres, omis par défaut', async () => {
+    apiMock.mockResolvedValue({ content: [], alerts: {} })
+    await bidsAdminService.listBids(baseFilters({ parcelKind: 'SHOPPING' }), 0, 20)
+    await bidsAdminService.counts(baseFilters({ parcelKind: 'SHOPPING' }))
+    await bidsAdminService.listBids(baseFilters(), 0, 20)
+    expect(apiMock.mock.calls[0][1].query.parcelKind).toBe('SHOPPING')
+    expect(apiMock.mock.calls[1][1].query.parcelKind).toBe('SHOPPING')
+    expect(apiMock.mock.calls[2][1].query).not.toHaveProperty('parcelKind')
   })
   it('counts_normalizesMissingAlerts', async () => {
     apiMock.mockResolvedValue({ todo: 1, active: 2, recent: 3, completed: 4, closed: 5, all: 6 })

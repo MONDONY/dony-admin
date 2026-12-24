@@ -46,7 +46,7 @@ const tabItems = computed<TabItem<Tab>[]>(() => [
 ])
 const {
   bids, isLoading, error: bidsError, totalPages, currentPage, filters, fetchBids, goToPage,
-  setStatusFilter, search, setDateRange, setAnnouncementFilter, setView, setScope, setPaymentMethod, setContent, setAlert, resetFilters,
+  setStatusFilter, search, setDateRange, setAnnouncementFilter, setView, setScope, setPaymentMethod, setContent, setAlert, setParcelKind, resetFilters,
 } = useAdminBids()
 // Nombres par vue et suggestions : endpoints neufs, absents d'un ancien back (repli sans vues ni suggestions).
 const countsApi = useBidCounts(filters)
@@ -190,14 +190,18 @@ async function onBidChanged() {
 // ---- Vues, recherche et filtres de l'onglet Colis ----
 // Les nombres suivent la recherche et les filtres communs, pas la vue, le statut ni l'alerte.
 watch(
-  () => [filters.query, filters.scope, filters.paymentMethod, filters.content, filters.dateFrom, filters.dateTo, filters.announcementId],
+  () => [filters.query, filters.scope, filters.paymentMethod, filters.content, filters.dateFrom, filters.dateTo, filters.announcementId, filters.parcelKind],
   () => { if (bidsLoaded && !countsApi.unavailable.value) void countsApi.sync() },
 )
 // Ancien back : pas de vues ni de filtres neufs. La liste déjà reçue les ignorait, rien à recharger.
 watch(countsApi.unavailable, (missing) => {
   if (!missing) return
-  Object.assign(filters, { view: 'ALL', alert: null, paymentMethod: null, content: '' })
+  Object.assign(filters, { view: 'ALL', alert: null, paymentMethod: null, content: '', parcelKind: null })
 })
+// Un back qui ne renvoie pas le type des colis ne l'a pas filtré non plus : le filtre n'est pas proposé, et celui
+// qu'un lien portait est retiré plutôt que d'annoncer une liste d'achats en ligne qui n'en est pas une.
+const parcelKindAvailable = computed(() => !bids.value.some(b => b.parcelKind === undefined))
+watch(parcelKindAvailable, (available) => { if (!available) filters.parcelKind = null })
 
 function onType(text: string) {
   if (!suggestApi.unavailable.value) suggestApi.query(text)
@@ -227,6 +231,7 @@ async function removeChip(key: string) {
   else if (key === 'period') await setDateRange(null, null)
   else if (key === 'payment') await setPaymentMethod(null)
   else if (key === 'content') await setContent('')
+  else if (key === 'parcelKind') await setParcelKind(null)
   else if (key === 'alert') await setAlert(null)
 }
 function afterAction() {
@@ -325,11 +330,12 @@ watch(() => [route.query?.tab, route.query?.open, route.query?.announcement] as 
           :model-value="filters.alert" :alerts="countsApi.counts.value?.alerts ?? null" @update:model-value="setAlert"
         />
         <BidFilters
-          :filters="filters" :views-available="viewsAvailable"
+          :filters="filters" :views-available="viewsAvailable" :parcel-kind-available="parcelKindAvailable"
           @update:status="setStatusFilter"
           @update:date-range="(from, to) => setDateRange(from, to)"
           @update:payment-method="setPaymentMethod"
           @update:content="setContent"
+          @update:parcel-kind="setParcelKind"
           @reset="resetFilters"
         />
         <ActiveFilters :chips="activeChips" @remove="removeChip" @clear="resetFilters" />

@@ -50,6 +50,7 @@ const link = 'text-primary hover:underline focus-visible:outline focus-visible:o
           <td class="px-4 py-3 text-sm tabular-nums">
             <div :data-test="`bid-content-${b.id}`" class="max-w-[200px] truncate" :title="b.contentCategory ?? undefined">{{ b.contentCategory || '—' }}</div>
             <div class="text-xs text-text-muted">{{ b.weightKg }} kg</div>
+            <StatusBadge v-if="b.parcelKind === 'SHOPPING'" class="mt-1" label="Achat en ligne" tone="info" :data-test="`bid-shopping-${b.id}`" />
           </td>
           <td class="px-4 py-3 text-sm">
             <div class="font-medium">{{ b.corridor }}</div>
