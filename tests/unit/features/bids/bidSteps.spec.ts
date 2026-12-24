@@ -37,6 +37,29 @@ describe('bidStepper', () => {
     expect(states(bid(status, extra as Partial<AdminBidDetail>))).toEqual(expected)
   })
 
+  it.each([
+    ['PENDING', {}, [D, C, T, T, T]],
+    ['ACCEPTED', {}, [D, D, C, T, T]],
+    ['HANDED_OVER', {}, [D, D, D, C, T]],
+    ['COMPLETED', {}, [D, D, D, D, D]],
+    ['CANCELLED', {}, [D, T, T, T, T]],
+    ['CANCELLED', { milestones: { handoverLocation: 'Paris' } }, [D, D, D, T, T]],
+    ['NO_SHOW', {}, [D, D, T, T, T]],
+  ] as const)('espèces, %s : pas d’étape « Payé », rien n’est payé en ligne', (status, extra, expected) => {
+    const b = bid(status, { paymentMethod: 'CASH', ...extra } as Partial<AdminBidDetail>)
+    expect(bidStepper(b).steps.map(s => s.id)).toEqual(['created', 'accepted', 'handed', 'transit', 'delivered'])
+    expect(states(b)).toEqual(expected)
+  })
+
+  it('espèces livrées : la date reste sur « Livré »', () => {
+    const s = bidStepper(bid('COMPLETED', { paymentMethod: 'CASH', milestones: { deliveredAt: '2026-06-05T09:00:00Z' } as never })).steps
+    expect(s.at(-1)).toMatchObject({ id: 'delivered', at: '2026-06-05T09:00:00Z' })
+  })
+
+  it('espèces avec un paiement en ligne réel : « Payé » reste', () => {
+    expect(states(bid('ACCEPTED', { paymentMethod: 'CASH', money }))).toEqual([D, D, D, C, T, T])
+  })
+
   it('statuts non terminaux : ended null', () => {
     expect(bidStepper(bid('IN_TRANSIT')).ended).toBeNull()
     expect(bidStepper(bid('COMPLETED')).ended).toBeNull()

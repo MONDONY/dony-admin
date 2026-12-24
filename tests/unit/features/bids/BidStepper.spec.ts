@@ -24,6 +24,14 @@ describe('BidStepper', () => {
     expect(w.find('[data-test="stepper-ended"]').exists()).toBe(false)
   })
 
+  it('espèces : cinq étapes sur toute la largeur, numérotées à la suite', () => {
+    const w = mount(BidStepper, { props: { bid: bid({ paymentMethod: 'CASH' }) } })
+    expect(w.findAll('[data-test^="step-"]').map(s => s.attributes('data-test'))).toEqual(
+      ['step-created', 'step-accepted', 'step-handed', 'step-transit', 'step-delivered'])
+    expect(w.find('[data-test="bid-stepper"]').classes()).toContain('grid-cols-5')
+    expect(w.find('[data-test="step-handed"] span').text()).toBe('3')
+  })
+
   it('livré : date du jour de livraison ; date seule lue telle quelle', () => {
     const w = mount(BidStepper, { props: { bid: bid({ status: 'COMPLETED', createdAt: '2026-10-06',
       milestones: { handoverLocation: null, handoverDeadline: null, arrivedAt: null, deliveredAt: '2026-10-14T10:00:00Z', noShowAt: null, returnedAt: null } }) } })

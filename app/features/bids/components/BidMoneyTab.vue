@@ -28,7 +28,7 @@ const payStatus = computed(() => {
 })
 const moneyEmpty = computed(() => {
   if (!canSeePayments.value) return 'Montants du paiement réservés aux admins qui consultent les transactions.'
-  if (isCash.value) return 'Paiement en espèces à la remise : aucun paiement en ligne pour ce colis.'
+  if (isCash.value) return `Paiement en espèces à la ${props.bid.shopping ? 'livraison' : 'remise'} : aucun paiement en ligne pour ce colis.`
   return 'Aucun paiement en ligne enregistré pour ce colis.'
 })
 const commissionRate = computed(() => (props.bid.commissionRate != null
@@ -54,7 +54,7 @@ const canResync = computed(() => canSeePayments.value && money.value?.rail === '
         </template>
         <div><dt class="text-text-muted">Net voyageur</dt><dd class="tabular-nums font-medium" data-test="bid-detail-net">{{ formatMajorAmount(bid.netEur, bid.currency) }}</dd></div>
         <div><dt class="text-text-muted">Devise</dt><dd data-test="bid-detail-currency">{{ bid.currency ?? money?.currency ?? '—' }}</dd></div>
-        <div><dt class="text-text-muted">Méthode</dt><dd data-test="money-method">{{ bidPaymentMethodLabel(bid.paymentMethod) }}</dd></div>
+        <div><dt class="text-text-muted">Méthode</dt><dd data-test="money-method">{{ bidPaymentMethodLabel(bid.paymentMethod, !!bid.shopping) }}</dd></div>
         <div v-if="!money && commissionRate"><dt class="text-text-muted">Taux de commission</dt><dd class="tabular-nums">{{ commissionRate }}</dd></div>
         <template v-if="money">
           <div><dt class="text-text-muted">Statut du paiement</dt><dd><StatusBadge v-if="payStatus" v-bind="payStatus" data-test="money-status" /><span v-else>—</span></dd></div>

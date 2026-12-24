@@ -39,6 +39,12 @@ describe('BidsTable', () => {
     expect(w.find('[data-test="bid-net-b2"]').text()).not.toContain('€')
   })
 
+  it('espèces : à la livraison pour un achat en ligne, à la remise sinon', () => {
+    const w = mountTable({ bids: [{ ...bid, id: 'b7', paymentMethod: 'CASH', parcelKind: 'SHOPPING' }, { ...bid, id: 'b8', paymentMethod: 'CASH', parcelKind: 'STANDARD' }] })
+    expect(w.find('[data-test="bid-net-b7"]').text()).toContain('Espèces à la livraison')
+    expect(w.find('[data-test="bid-net-b8"]').text()).toContain('Espèces à la remise')
+  })
+
   it('sans prix négocié, le net est un tiret', () => {
     const w = mountTable({ bids: [{ ...bid, id: 'b3', netEur: null }] })
     expect(w.find('[data-test="bid-net-b3"]').text()).toContain('—')

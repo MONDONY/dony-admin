@@ -129,8 +129,10 @@ const BID_PAYMENT: Record<string, string> = {
   STRIPE: 'Carte', CASH: 'Espèces à la remise', WAVE: 'Wave', ORANGE_MONEY: 'Orange Money',
   MOBILE_MONEY: 'Mobile money', PAWAPAY: 'Mobile money',
 }
-export function bidPaymentMethodLabel(m: string | null | undefined): string {
+/** `shopping` : achat en ligne, payé en espèces par le destinataire quand il reçoit le colis, jamais à la remise. */
+export function bidPaymentMethodLabel(m: string | null | undefined, shopping = false): string {
   if (!m) return '—'
+  if (shopping && m === 'CASH') return 'Espèces à la livraison'
   return BID_PAYMENT[m] ?? humanize(m)
 }
 

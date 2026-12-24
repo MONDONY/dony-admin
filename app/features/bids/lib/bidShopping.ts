@@ -1,4 +1,4 @@
-import type { AdminBidShoppingCapture } from '@/features/bids/types/index'
+import type { AdminBidDetail, AdminBidShoppingCapture } from '@/features/bids/types/index'
 
 type Tone = 'success' | 'danger' | 'warning' | 'info' | 'neutral'
 
@@ -21,6 +21,28 @@ const STATES: Record<string, { label: string; tone: Tone }> = {
 export function shoppingStateMeta(state: string | null | undefined): { label: string; tone: Tone } {
   if (!state) return { label: 'Inconnu', tone: 'neutral' }
   return STATES[state] ?? { label: humanize(state), tone: 'neutral' }
+}
+
+/** Colis accepté, selon l'état de l'achat ; état inconnu : on attend toujours l'achat. */
+const ACCEPTED: Record<string, string> = {
+  PROBLEM: 'Le voyageur a signalé un problème à la réception de l’achat.',
+  DEFERRED: 'L’achat n’est pas arrivé avant le départ du voyageur, le colis est reporté.',
+  RECEIVED_DEFERRED: 'Achat reçu trop tard par le voyageur, le colis est reporté.',
+}
+/**
+ * « Où en est-on » d'un achat en ligne, là où la phrase d'un colis ordinaire serait fausse : personne ne remet l'achat
+ * au voyageur, un marchand le lui livre. `null` : la phrase ordinaire convient.
+ */
+export function shoppingPhrase(bid: AdminBidDetail): string | null {
+  if (!bid.shopping) return null
+  switch (bid.status) {
+    // En espèces, un colis en attente vient toujours d'un prix accepté : le voyageur doit avancer les frais.
+    case 'PENDING': return bid.paymentMethod === 'CASH' ? 'Prix accepté, le voyageur doit encore régler les frais de service.' : null
+    case 'ACCEPTED': return ACCEPTED[bid.shopping.state] ?? 'Accepté par le voyageur, l’achat n’est pas encore arrivé chez lui.'
+    case 'HANDED_OVER': return 'Achat reçu et vérifié par le voyageur, en attente du départ.'
+    case 'PARCEL_REFUSED': return 'Le voyageur a refusé l’achat à la réception.'
+    default: return null
+  }
 }
 
 const PROBLEMS: Record<string, string> = {

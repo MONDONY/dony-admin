@@ -48,6 +48,9 @@ describe('bidLabels', () => {
     expect(transportModeLabel('ROCKET')).toBe('Rocket')
     expect(transportModeLabel(null)).toBeNull()
     expect(bidPaymentMethodLabel('CASH')).toBe('Espèces à la remise')
+    // Achat en ligne : le destinataire paie le voyageur en recevant le colis.
+    expect(bidPaymentMethodLabel('CASH', true)).toBe('Espèces à la livraison')
+    expect(bidPaymentMethodLabel('STRIPE', true)).toBe('Carte')
     expect(bidPaymentMethodLabel('NEW_RAIL')).toBe('New rail')
     expect(bidPaymentMethodLabel(null)).toBe('—')
     expect(stripeAccountLabel('PENDING_ONBOARDING')).toBe('Inscription Stripe inachevée')

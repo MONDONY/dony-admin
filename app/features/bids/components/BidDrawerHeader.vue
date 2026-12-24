@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import type { AdminBidDetail } from '@/features/bids/types/index'
+import { shoppingPhrase } from '@/features/bids/lib/bidShopping'
 import { bidStatusMeta, bidStatusPhrase } from './bidStatus'
 
 /** En-tête collant du tiroir : n° de suivi, trajet, statut, phrase d'état et menu « Actions » (slot). */
@@ -14,7 +15,7 @@ const props = defineProps<{
 const emit = defineEmits<{ copy: [value: string]; close: [] }>()
 
 const status = computed(() => bidStatusMeta(props.bid.status))
-const phrase = computed(() => bidStatusPhrase(props.bid.status))
+const phrase = computed(() => shoppingPhrase(props.bid) ?? bidStatusPhrase(props.bid.status))
 </script>
 
 <template>
