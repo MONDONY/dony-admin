@@ -1,6 +1,6 @@
 import { reactive, ref } from 'vue'
 import { bidsAdminService } from '@/features/bids/services/bidsAdminService'
-import type { AdminBidListItem, BidAlertCode, BidSearchScope, BidsFilterState, BidStatusFilter, BidView } from '@/features/bids/types/index'
+import type { AdminBidListItem, BidAlertCode, BidSearchScope, BidsFilterState, BidStatusFilter, BidView, ParcelKind } from '@/features/bids/types/index'
 import { extractProblemMessage } from '@/lib/problemDetail'
 
 export function useAdminBids() {
@@ -10,7 +10,7 @@ export function useAdminBids() {
   const totalPages = ref(0)
   const currentPage = ref(0)
   const pageSize = ref(20)
-  const filters = reactive<BidsFilterState>({ status: 'TOUS', announcementId: null, query: '', scope: 'ALL', view: 'ALL', paymentMethod: null, content: '', alert: null, dateFrom: null, dateTo: null })
+  const filters = reactive<BidsFilterState>({ status: 'TOUS', announcementId: null, query: '', scope: 'ALL', view: 'ALL', paymentMethod: null, content: '', alert: null, dateFrom: null, dateTo: null, parcelKind: null })
 
   let seq = 0
 
@@ -56,11 +56,12 @@ export function useAdminBids() {
   async function setPaymentMethod(m: string | null) { filters.paymentMethod = m; currentPage.value = 0; await fetchBids() }
   async function setContent(c: string) { filters.content = c; currentPage.value = 0; await fetchBids() }
   async function setAlert(a: BidAlertCode | null) { filters.alert = a; currentPage.value = 0; await fetchBids() }
+  async function setParcelKind(k: ParcelKind | null) { filters.parcelKind = k; currentPage.value = 0; await fetchBids() }
   /** Remet tous les filtres aux défauts, sauf le trajet (annonce) ciblé. */
   async function resetFilters() {
-    Object.assign(filters, { status: 'TOUS', query: '', scope: 'ALL', view: 'ALL', paymentMethod: null, content: '', alert: null, dateFrom: null, dateTo: null })
+    Object.assign(filters, { status: 'TOUS', query: '', scope: 'ALL', view: 'ALL', paymentMethod: null, content: '', alert: null, dateFrom: null, dateTo: null, parcelKind: null })
     currentPage.value = 0; await fetchBids()
   }
 
-  return { bids, isLoading, error, totalPages, currentPage, pageSize, filters, fetchBids, goToPage, setStatusFilter, setDateRange, setAnnouncementFilter, setView, search, setScope, setPaymentMethod, setContent, setAlert, resetFilters }
+  return { bids, isLoading, error, totalPages, currentPage, pageSize, filters, fetchBids, goToPage, setStatusFilter, setDateRange, setAnnouncementFilter, setView, search, setScope, setPaymentMethod, setContent, setAlert, setParcelKind, resetFilters }
 }

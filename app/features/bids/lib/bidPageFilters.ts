@@ -3,7 +3,7 @@ import { bidPaymentMethodLabel } from './bidLabels'
 import { BID_ALERTS, BID_VIEWS, defaultViewFor } from './bidViews'
 import { readFilters, type FilterSpecs } from '@/lib/urlFilters'
 import { uuidParam } from '@/lib/safeInput'
-import type { AdminBidSuggest, BidSearchScope, BidsFilterState, BidStatus, BidView } from '../types'
+import type { AdminBidSuggest, BidSearchScope, BidsFilterState, BidStatus, BidView, ParcelKind } from '../types'
 
 /** Portées de la recherche, dans l'ordre du sélecteur. */
 export const BID_SEARCH_SCOPES: { value: BidSearchScope; label: string }[] = [
@@ -25,7 +25,13 @@ export const BID_CURRENT_PAYMENT_METHODS = ['STRIPE', 'CASH', 'MOBILE_MONEY'] as
 export const BID_LEGACY_PAYMENT_METHODS = ['WAVE', 'ORANGE_MONEY'] as const
 export const BID_PAYMENT_METHODS: readonly string[] = [...BID_CURRENT_PAYMENT_METHODS, ...BID_LEGACY_PAYMENT_METHODS]
 
-export type BidChipKey = 'search' | 'status' | 'period' | 'payment' | 'content' | 'alert'
+/** Types de colis proposés par le filtre (et seuls acceptés depuis l'URL). */
+export const BID_PARCEL_KINDS: { value: ParcelKind; label: string }[] = [
+  { value: 'SHOPPING', label: 'Achat en ligne' },
+  { value: 'STANDARD', label: 'Colis ordinaire' },
+]
+
+export type BidChipKey = 'search' | 'status' | 'period' | 'payment' | 'content' | 'alert' | 'parcelKind'
 export interface BidChip { key: BidChipKey; label: string }
 
 /** `2026-07-01` → `01/07/2026`. */
@@ -54,6 +60,7 @@ export function bidActiveChips(f: BidsFilterState): BidChip[] {
   if (f.dateFrom || f.dateTo) chips.push({ key: 'period', label: `Période : ${periodLabel(f.dateFrom, f.dateTo)}` })
   if (f.paymentMethod) chips.push({ key: 'payment', label: `Paiement : ${bidPaymentMethodLabel(f.paymentMethod)}` })
   if (f.content.trim()) chips.push({ key: 'content', label: `Contenu : ${f.content.trim()}` })
+  if (f.parcelKind) chips.push({ key: 'parcelKind', label: `Type : ${BID_PARCEL_KINDS.find(k => k.value === f.parcelKind)!.label}` })
   if (f.alert) chips.push({ key: 'alert', label: `Alerte : ${BID_ALERTS[f.alert].label}` })
   return chips
 }
@@ -90,7 +97,7 @@ export function exactParcelId(text: string, suggestions: AdminBidSuggest | null)
 const STATUS_FILTERS = ['TOUS', 'AWAITING_PAYMENT', 'PENDING', 'PAYMENT_ESCROWED', 'ACCEPTED', 'HANDED_OVER', 'IN_TRANSIT', 'ARRIVED',
   'REJECTED', 'CANCELLED', 'COMPLETED', 'NO_SHOW', 'PARCEL_REFUSED', 'EXPIRED']
 
-type BidUrlKey = 'status' | 'query' | 'scope' | 'paymentMethod' | 'content' | 'alert' | 'dateFrom' | 'dateTo'
+type BidUrlKey = 'status' | 'query' | 'scope' | 'paymentMethod' | 'content' | 'alert' | 'dateFrom' | 'dateTo' | 'parcelKind'
 /** Filtres de l'onglet Colis dans l'URL, hors vue (dont le défaut se calcule) et hors trajet (géré par la page). */
 export const BID_URL_FILTERS: FilterSpecs<BidUrlKey> = {
   status: { default: 'TOUS', allowed: STATUS_FILTERS },
@@ -101,6 +108,7 @@ export const BID_URL_FILTERS: FilterSpecs<BidUrlKey> = {
   alert: { default: null, allowed: Object.keys(BID_ALERTS) },
   dateFrom: { default: null },
   dateTo: { default: null },
+  parcelKind: { default: null, allowed: BID_PARCEL_KINDS.map(k => k.value) },
 }
 const VIEW_SPEC: FilterSpecs<'view'> = { view: { default: null, allowed: BID_VIEWS.map(v => v.id) } }
 
@@ -129,7 +137,7 @@ export function bidEmptyState(f: BidsFilterState): { label: string; hint: string
 }
 
 /** Onglets du tiroir qui vont dans `?section=` ; Résumé, onglet par défaut, n'y est jamais écrit. */
-export const BID_DRAWER_SECTIONS = ['tracking', 'money', 'chat', 'incidents'] as const
+export const BID_DRAWER_SECTIONS = ['shopping', 'tracking', 'money', 'chat', 'incidents'] as const
 export type BidDrawerSection = typeof BID_DRAWER_SECTIONS[number]
 /** `?section=` lu dans l'URL : valeur inconnue, Résumé ou tableau ignorés (`null`). */
 export function bidDrawerSection(value: unknown): BidDrawerSection | null {

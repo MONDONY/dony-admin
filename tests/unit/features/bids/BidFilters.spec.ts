@@ -5,10 +5,10 @@ import type { BidsFilterState } from '@/features/bids/types/index'
 
 const base: BidsFilterState = {
   status: 'TOUS', announcementId: null, query: '', scope: 'ALL', view: 'ALL',
-  paymentMethod: null, content: '', alert: null, dateFrom: null, dateTo: null,
+  paymentMethod: null, content: '', alert: null, dateFrom: null, dateTo: null, parcelKind: null,
 }
-function mountFilters(over: Partial<BidsFilterState> = {}, viewsAvailable = true) {
-  return mount(BidFilters, { props: { filters: { ...base, ...over }, viewsAvailable } })
+function mountFilters(over: Partial<BidsFilterState> = {}, viewsAvailable = true, parcelKindAvailable = true) {
+  return mount(BidFilters, { props: { filters: { ...base, ...over }, viewsAvailable, parcelKindAvailable } })
 }
 
 describe('BidFilters', () => {
@@ -48,6 +48,23 @@ describe('BidFilters', () => {
     expect(w.emitted('update:paymentMethod')![1]).toEqual([null])
   })
 
+  it('type de colis : achat en ligne, colis ordinaire, null pour « Tous »', async () => {
+    const w = mountFilters()
+    const options = w.findAll('[data-test="filter-parcel-kind"] option')
+    expect(options.map(o => [o.element.getAttribute('value'), o.text()])).toEqual([
+      ['', 'Tous les types'], ['SHOPPING', 'Achat en ligne'], ['STANDARD', 'Colis ordinaire'],
+    ])
+    await w.find('[data-test="filter-parcel-kind"]').setValue('SHOPPING')
+    expect(w.emitted('update:parcelKind')![0]).toEqual(['SHOPPING'])
+    await w.find('[data-test="filter-parcel-kind"]').setValue('')
+    expect(w.emitted('update:parcelKind')![1]).toEqual([null])
+  })
+
+  it('type de colis : pas proposé quand le back ne le renvoie pas', () => {
+    expect(mountFilters({}, true, false).find('[data-test="filter-parcel-kind"]').exists()).toBe(false)
+    expect(mountFilters({}, false, true).find('[data-test="filter-parcel-kind"]').exists()).toBe(false)
+  })
+
   it('émet le contenu à Entrée', async () => {
     const w = mountFilters()
     await w.find('[data-test="filter-content"]').setValue('vêtements')
@@ -57,7 +74,7 @@ describe('BidFilters', () => {
 
   it('chaque champ a une étiquette accessible', () => {
     const w = mountFilters()
-    for (const t of ['filter-status', 'filter-payment', 'filter-content', 'date-from', 'date-to']) {
+    for (const t of ['filter-status', 'filter-parcel-kind', 'filter-payment', 'filter-content', 'date-from', 'date-to']) {
       const el = w.find(`[data-test="${t}"]`)
       expect(el.attributes('aria-label') ?? el.attributes('id')).toBeTruthy()
     }
@@ -65,7 +82,7 @@ describe('BidFilters', () => {
 
   it('BidFilters_reset_visibleOnlyWhenActive', async () => {
     expect(mountFilters().find('[data-test="filters-reset"]').exists()).toBe(false)
-    for (const over of [{ status: 'ARRIVED' as const }, { dateFrom: '2026-07-01' }, { paymentMethod: 'WAVE' }, { content: 'x' }]) {
+    for (const over of [{ status: 'ARRIVED' as const }, { dateFrom: '2026-07-01' }, { paymentMethod: 'WAVE' }, { content: 'x' }, { parcelKind: 'SHOPPING' as const }]) {
       expect(mountFilters(over).find('[data-test="filters-reset"]').exists()).toBe(true)
     }
     const w = mountFilters({ status: 'ARRIVED' })

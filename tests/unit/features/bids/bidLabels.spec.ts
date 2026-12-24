@@ -12,6 +12,26 @@ describe('bidLabels', () => {
     expect(bidTimelineLabel('PAYMENT_CAPTURED')).toBe('Carte débitée (capture)')
     expect(bidTimelineLabel('SOMETHING_ELSE')).toBe('Something else')
   })
+  it('achat en ligne : chaque étape du journal a son libellé français', () => {
+    const labels = {
+      SHOPPING_RECEPTION_CONSENTED: 'Le voyageur accepte de recevoir l’achat chez lui',
+      SHOPPING_ADDRESS_REVEALED: 'Adresse du voyageur montrée à l’expéditeur',
+      SHOPPING_ORDER_RECORDED: 'Commande enregistrée par l’expéditeur',
+      SHOPPING_RECEIVED: 'Achat reçu et vérifié par le voyageur',
+      SHOPPING_PROBLEM_REPORTED: 'Problème signalé à la réception de l’achat',
+      SHOPPING_DEFERRED: 'Achat pas remis avant le départ, colis reporté',
+      SHOPPING_WAIT_CHOSEN: 'L’expéditeur attend le prochain voyage',
+      SHOPPING_MOVED_TO_NEXT_TRIP: 'Colis ajouté à un autre voyage',
+      SHOPPING_DEFERRAL_EXPIRED: 'Report trop long, colis annulé',
+      SHOPPING_STRAY_ARRIVAL: 'Carton arrivé pour un colis terminé (déclaré par le voyageur)',
+      SHOPPING_STRAY_FLAGGED: 'Colis terminé, achat resté chez le voyageur',
+      SHOPPING_PHOTOS_PURGED: 'Photos et captures de l’achat effacées (durée de conservation)',
+    }
+    for (const [code, label] of Object.entries(labels)) expect(bidTimelineLabel(code)).toBe(label)
+    expect(bidTimelineTone('EVENT', 'SHOPPING_PROBLEM_REPORTED')).toBe('danger')
+    expect(bidTimelineTone('EVENT', 'SHOPPING_DEFERRAL_EXPIRED')).toBe('danger')
+    expect(bidTimelineTone('EVENT', 'SHOPPING_RECEIVED')).toBe('neutral')
+  })
   it('tons de la chronologie', () => {
     expect(bidTimelineTone('EVENT', 'BID_CANCELLED')).toBe('danger')
     expect(bidTimelineTone('PAYMENT', 'PAYMENT_CREATED')).toBe('success')

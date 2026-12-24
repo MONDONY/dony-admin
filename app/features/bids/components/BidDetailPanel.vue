@@ -2,6 +2,7 @@
 import { useEscapeClose } from '@/composables/useEscapeClose'
 import { computed, nextTick, ref, watch } from 'vue'
 import TabBar, { type TabItem } from '@/components/ui/TabBar.vue'
+import BidShoppingTab from './BidShoppingTab.vue'
 import BidTrackingTab from './BidTrackingTab.vue'
 import BidMoneyTab from './BidMoneyTab.vue'
 import BidIncidentsTab from './BidIncidentsTab.vue'
@@ -23,7 +24,7 @@ import type { AdminBidDetail, AdminBidTimeline } from '@/features/bids/types/ind
 import { placeLabel } from '@/features/bids/lib/bidLabels'
 import { useAuthStore } from '@/stores/auth'
 
-export type BidDrawerTab = 'summary' | 'tracking' | 'money' | 'chat' | 'incidents'
+export type BidDrawerTab = 'summary' | 'shopping' | 'tracking' | 'money' | 'chat' | 'incidents'
 
 const props = defineProps<{
   bid: AdminBidDetail
@@ -74,6 +75,8 @@ const chatCount = ref<number | null>(null)
 const tabs = computed<TabItem<BidDrawerTab>[]>(() => {
   const out: TabItem<BidDrawerTab>[] = [
     { id: 'summary', label: 'Résumé' },
+    // Absent d'un colis ordinaire, et d'un back qui ne connaît pas encore ce bloc.
+    ...(props.bid.shopping ? [{ id: 'shopping' as const, label: 'Achat en ligne' }] : []),
     { id: 'tracking', label: 'Suivi' },
     { id: 'money', label: 'Argent' },
   ]
@@ -195,6 +198,8 @@ const allIdentifiers = computed(() => identifiers.value.map(r => `${r.label} : $
               v-if="active === 'summary'" :bid="bid" :identifiers="identifiers" :copied="copied" :legacy="legacy"
               @show-announcement="emit('show-announcement', $event)" @show-trip-bids="emit('show-trip-bids', $event)" @copy="copy"
             />
+
+            <BidShoppingTab v-else-if="active === 'shopping'" :bid="bid" @reload-bid="emit('resynced')" />
 
             <BidTrackingTab
               v-else-if="active === 'tracking'" :bid="bid" :timeline="timeline" :loading="timelineLoading" :error="timelineError"

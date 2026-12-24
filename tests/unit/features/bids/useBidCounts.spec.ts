@@ -7,7 +7,7 @@ import type { AdminBidCounts, BidsFilterState } from '@/features/bids/types/inde
 const svc = bidsAdminService as any
 
 const counts = (all: number): AdminBidCounts => ({ todo: 1, active: 2, recent: 3, completed: 4, closed: 5, all, alerts: { disputeOpen: 0, noShow: 0, paymentPending: 0, late: 0 } })
-const filters = () => reactive<BidsFilterState>({ status: 'TOUS', announcementId: null, query: '', scope: 'ALL', view: 'ALL', paymentMethod: null, content: '', alert: null, dateFrom: null, dateTo: null })
+const filters = () => reactive<BidsFilterState>({ status: 'TOUS', announcementId: null, query: '', scope: 'ALL', view: 'ALL', paymentMethod: null, content: '', alert: null, dateFrom: null, dateTo: null, parcelKind: null })
 
 describe('useBidCounts', () => {
   beforeEach(() => { vi.clearAllMocks(); svc.counts = vi.fn() })

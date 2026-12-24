@@ -15,7 +15,7 @@ export function useBidCounts(filters: BidsFilterState) {
   let lastKey: string | null = null
 
   /** Filtres dont dépendent les nombres (ni la vue, ni le statut, ni l'alerte ; la portée seulement avec un texte). */
-  const keyOf = () => JSON.stringify([filters.announcementId, filters.query.trim(), filters.query.trim() ? filters.scope : 'ALL', filters.paymentMethod, filters.content.trim(), filters.dateFrom, filters.dateTo])
+  const keyOf = () => JSON.stringify([filters.announcementId, filters.query.trim(), filters.query.trim() ? filters.scope : 'ALL', filters.paymentMethod, filters.content.trim(), filters.dateFrom, filters.dateTo, filters.parcelKind])
 
   async function reload(): Promise<void> {
     lastKey = keyOf()

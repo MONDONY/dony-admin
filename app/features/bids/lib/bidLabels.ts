@@ -75,6 +75,19 @@ const TIMELINE: Record<string, string> = {
   RECEPTION_RATING_CREATED: 'Notation du destinataire',
   FRAUD_ALERT_RATING_FARMING: 'Alerte : notations suspectes',
   CONVERSATION_CREATED: 'Conversation ouverte',
+  // Achat en ligne livré chez le voyageur.
+  SHOPPING_RECEPTION_CONSENTED: 'Le voyageur accepte de recevoir l’achat chez lui',
+  SHOPPING_ADDRESS_REVEALED: 'Adresse du voyageur montrée à l’expéditeur',
+  SHOPPING_ORDER_RECORDED: 'Commande enregistrée par l’expéditeur',
+  SHOPPING_RECEIVED: 'Achat reçu et vérifié par le voyageur',
+  SHOPPING_PROBLEM_REPORTED: 'Problème signalé à la réception de l’achat',
+  SHOPPING_DEFERRED: 'Achat pas remis avant le départ, colis reporté',
+  SHOPPING_WAIT_CHOSEN: 'L’expéditeur attend le prochain voyage',
+  SHOPPING_MOVED_TO_NEXT_TRIP: 'Colis ajouté à un autre voyage',
+  SHOPPING_DEFERRAL_EXPIRED: 'Report trop long, colis annulé',
+  SHOPPING_STRAY_ARRIVAL: 'Carton arrivé pour un colis terminé (déclaré par le voyageur)',
+  SHOPPING_STRAY_FLAGGED: 'Colis terminé, achat resté chez le voyageur',
+  SHOPPING_PHOTOS_PURGED: 'Photos et captures de l’achat effacées (durée de conservation)',
 }
 
 export function bidTimelineLabel(code: string): string {
@@ -85,7 +98,7 @@ export function bidTimelineLabel(code: string): string {
 
 /** Couleur du repère : argent, scans, incidents, le reste. */
 export function bidTimelineTone(kind: string, code: string): Tone {
-  if (/DISPUTE|NO_?SHOW|CANCEL|REJECT|EXPIRED|ABANDONED|FRAUD|FAILED|REFUSED/.test(code)) return 'danger'
+  if (/DISPUTE|NO_?SHOW|CANCEL|REJECT|EXPIRED|ABANDONED|FRAUD|FAILED|REFUSED|SHOPPING_PROBLEM/.test(code)) return 'danger'
   if (kind === 'PAYMENT') return 'success'
   if (kind === 'SCAN' || code === 'DELIVERED' || code === 'DELIVERY_CONFIRMED') return 'info'
   return 'neutral'

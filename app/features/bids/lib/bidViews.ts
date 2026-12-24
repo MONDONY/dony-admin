@@ -23,7 +23,7 @@ export function alertMeta(code?: string | null) {
 }
 
 /** Paramètres d'URL qui indiquent une recherche précise : la vue par défaut devient « Tous ». */
-const FILTER_KEYS = ['view', 'status', 'query', 'announcementId', 'dateFrom', 'dateTo', 'paymentMethod', 'content', 'alert', 'scope']
+const FILTER_KEYS = ['view', 'status', 'query', 'announcementId', 'dateFrom', 'dateTo', 'paymentMethod', 'content', 'alert', 'scope', 'parcelKind']
 
 export function defaultViewFor(query: Record<string, unknown>): BidView {
   return FILTER_KEYS.some(k => query[k] != null && query[k] !== '') ? 'ALL' : 'TODO'

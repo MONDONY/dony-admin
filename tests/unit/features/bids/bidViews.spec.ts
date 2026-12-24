@@ -38,7 +38,7 @@ describe('bidViews', () => {
 
   it('defaultViewFor_status_ALL', () => {
     expect(defaultViewFor({ status: 'CANCELLED' })).toBe('ALL')
-    for (const k of ['view', 'query', 'dateFrom', 'dateTo', 'paymentMethod', 'content', 'alert', 'scope']) {
+    for (const k of ['view', 'query', 'dateFrom', 'dateTo', 'paymentMethod', 'content', 'alert', 'scope', 'parcelKind']) {
       expect(defaultViewFor({ [k]: 'v' })).toBe('ALL')
     }
   })

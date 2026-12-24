@@ -2,15 +2,21 @@
 import { computed, ref, watch } from 'vue'
 import { bidStatusMeta } from './bidStatus'
 import { bidPaymentMethodLabel } from '@/features/bids/lib/bidLabels'
-import { BID_CURRENT_PAYMENT_METHODS, BID_LEGACY_PAYMENT_METHODS } from '@/features/bids/lib/bidPageFilters'
-import type { BidsFilterState, BidStatus, BidStatusFilter } from '@/features/bids/types/index'
+import { BID_CURRENT_PAYMENT_METHODS, BID_LEGACY_PAYMENT_METHODS, BID_PARCEL_KINDS } from '@/features/bids/lib/bidPageFilters'
+import type { BidsFilterState, BidStatus, BidStatusFilter, ParcelKind } from '@/features/bids/types/index'
 
-const props = defineProps<{ filters: BidsFilterState; viewsAvailable: boolean }>()
+const props = defineProps<{
+  filters: BidsFilterState
+  viewsAvailable: boolean
+  /** Faux face à un back qui ne renvoie pas le type du colis : il ignorerait le filtre en silence. */
+  parcelKindAvailable: boolean
+}>()
 const emit = defineEmits<{
   'update:status': [BidStatusFilter]
   'update:dateRange': [string | null, string | null]
   'update:paymentMethod': [string | null]
   'update:content': [string]
+  'update:parcelKind': [ParcelKind | null]
   reset: []
 }>()
 
@@ -32,7 +38,7 @@ watch(() => props.filters.dateTo, v => { dateTo.value = v ?? '' })
 watch(() => props.filters.content, v => { content.value = v ?? '' })
 
 const isActive = computed(() => props.filters.status !== 'TOUS' || !!props.filters.dateFrom || !!props.filters.dateTo
-  || !!props.filters.paymentMethod || !!props.filters.content)
+  || !!props.filters.paymentMethod || !!props.filters.content || !!props.filters.parcelKind)
 
 // Au blur : n'émet que si la valeur a changé (Entrée suivie d'un blur ne recharge pas deux fois).
 function applyContent() {
@@ -79,6 +85,17 @@ const field = 'min-h-10 rounded-btn border border-border bg-surface px-3 text-sm
     </div>
 
     <template v-if="viewsAvailable">
+      <label v-if="parcelKindAvailable" class="flex flex-col gap-1 text-xs font-medium text-text-muted">
+        Type de colis
+        <select
+          data-test="filter-parcel-kind" aria-label="Type de colis" :value="filters.parcelKind ?? ''" :class="[field, 'text-text']"
+          @change="emit('update:parcelKind', (($event.target as HTMLSelectElement).value || null) as ParcelKind | null)"
+        >
+          <option value="">Tous les types</option>
+          <option v-for="k in BID_PARCEL_KINDS" :key="k.value" :value="k.value">{{ k.label }}</option>
+        </select>
+      </label>
+
       <label class="flex flex-col gap-1 text-xs font-medium text-text-muted">
         Mode de paiement
         <select
