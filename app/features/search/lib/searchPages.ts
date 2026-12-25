@@ -17,6 +17,7 @@ export interface SearchPage {
 /** Miroir du menu latéral, plus les onglets internes utiles. */
 export const SEARCH_PAGES: readonly SearchPage[] = [
   { key: 'overview', label: 'Vue d’ensemble', keywords: 'accueil tableau de bord metriques dashboard', to: '/', permission: 'METRICS_VIEW' },
+  { key: 'supervision', label: 'En direct', keywords: 'supervision services panne erreurs serveur etat monitoring temps reel 3d', to: '/en-direct', permission: 'CONFIG_MANAGE' },
   { key: 'users', label: 'Utilisateurs', keywords: 'comptes membres clients', to: '/users', permission: 'USER_VIEW' },
   { key: 'kyc', label: 'Vérifications d’identité', keywords: 'kyc didit identite', to: '/kyc', permission: 'USER_KYC' },
   { key: 'gp-pro', label: 'GP Pro', keywords: 'badge gp voyageur regulier demandes', to: '/gp-pro', permission: 'GP_PRO_REVIEW' },
