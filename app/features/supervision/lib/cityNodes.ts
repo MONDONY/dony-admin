@@ -41,6 +41,7 @@ const FROM_SERVER_SOUTH: readonly Point[] = [[8.2, 5], [8.2, 9]]
 /** Routes au sol, du départ vers l'arrivée. */
 export const CITY_ROADS: Readonly<Record<string, readonly Point[]>> = {
   'SENDER_APP>MESSAGING': [[-27, 13], [-27, 17], [-13, 17]],
+  'TRAVELER_APP>MESSAGING': [[-23.5, -10], [-18, -10], [-18, 17], [-13, 17]],
   'MESSAGING>MESSAGE_FUNCTION': [[-5, 17], [1.5, 17]],
   'MESSAGE_FUNCTION>ENTRANCE': [[5, 13.5], [5, 9], [-11, 9], [-11, 3]],
   'SENDER_APP>ENTRANCE': [[-23.5, 10], [-18, 10], [-18, 0], [-13, 0]],

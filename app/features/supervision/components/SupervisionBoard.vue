@@ -1,23 +1,48 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { TriangleAlert } from 'lucide-vue-next'
 import TabBar from '@/components/ui/TabBar.vue'
 import CityView from './CityView.vue'
 import ServiceSheet from './ServiceSheet.vue'
 import ServiceList from './ServiceList.vue'
 import ErrorList from './ErrorList.vue'
+import ExchangeList from './ExchangeList.vue'
+import ExchangeSheet from './ExchangeSheet.vue'
 import { useSupervision } from '@/features/supervision/composables/useSupervision'
+import { useExchanges } from '@/features/supervision/composables/useExchanges'
+import { legsOf } from '@/features/supervision/lib/exchangePath'
 import { formatTime } from '@/features/supervision/lib/serviceTexts'
 import type { NodeId } from '@/features/supervision/lib/cityNodes'
-import type { LinkState, ServiceId } from '@/features/supervision/types/index'
+import type { Exchange, LinkState, ServiceId } from '@/features/supervision/types/index'
 
 const city = ref<InstanceType<typeof CityView> | null>(null)
-const sheet = ref<InstanceType<typeof ServiceSheet> | null>(null)
+const sheet = ref<HTMLElement | null>(null)
 const selected = ref<NodeId>('SERVER')
-const tab = ref<'services' | 'errors'>('services')
+const tab = ref<'exchanges' | 'services' | 'errors'>('services')
 
 const { snapshot, services, errors, states, link, loading, unavailable, error, lastReadAt, recentError } =
-  useSupervision(activity => city.value?.drive(activity))
+  useSupervision((activity) => {
+    // Appels regroupés : seulement avec un serveur qui ne sait pas encore raconter chaque échange.
+    if (supported.value === false) city.value?.drive(activity)
+  })
+
+/** Échanges reçus ensemble : leurs camionnettes partent l'une après l'autre, comme ils sont arrivés. */
+const SPREAD_SECONDS = 0.5
+const { exchanges, everything, supported, isFrozen, waiting, toggleFreeze, latest } = useExchanges((fresh) => {
+  fresh.forEach((e, i) => city.value?.travel(legsOf(e), i * SPREAD_SECONDS))
+})
+watch(supported, (yes) => { if (yes) tab.value = 'exchanges' })
+
+const chosen = ref<Exchange | null>(null)
+/** Une notification partie après la réponse complète la fiche déjà ouverte. */
+const current = computed(() => (chosen.value ? latest(chosen.value.id) ?? chosen.value : null))
+watch(current, (e, before) => city.value?.highlight(e ? legsOf(e) : [], !!e && e.id !== before?.id))
+function selectExchange(e: Exchange) {
+  chosen.value = e
+  replay()
+  showSheet()
+}
+function replay() { if (current.value) city.value?.travel(legsOf(current.value)) }
 
 const LINK_MESSAGES: Record<Exclude<LinkState, 'OK'>, string> = {
   UNREACHABLE: 'Impossible de joindre Yadony depuis cette page. Vérifiez votre connexion, puis l’entrée du serveur.',
@@ -32,17 +57,22 @@ const summary = computed(() => {
   return 'Aucun service en panne'
 })
 const tabs = computed(() => [
+  ...(supported.value ? [{ id: 'exchanges' as const, label: 'Échanges' }] : []),
   { id: 'services' as const, label: 'Services' },
   { id: 'errors' as const, label: 'Erreurs', count: errors.value.length, alert: true },
 ])
 
 function select(id: NodeId, move = false) {
+  chosen.value = null
   selected.value = id
   if (id === 'TOWER') tab.value = 'errors'
   if (!move) return
   city.value?.focus(id)
-  // Sur un petit écran la fiche est au-dessus de la liste : la montrer après le choix.
-  sheet.value?.$el?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+  showSheet()
+}
+/** Sur un petit écran la fiche est au-dessus de la liste : la montrer après le choix. */
+function showSheet() {
+  sheet.value?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
 }
 const selectService = (id: ServiceId) => select(id, true)
 </script>
@@ -55,7 +85,7 @@ const selectService = (id: ServiceId) => select(id, true)
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
       <p class="font-display text-lg font-extrabold" :class="troubled > 0 && 'text-danger'" data-test="supervision-summary" role="status">{{ summary }}</p>
       <p class="text-sm tabular-nums text-text-muted">
-        <template v-if="lastReadAt">Lu à {{ formatTime(lastReadAt.toISOString()) }}. </template>Une camionnette est un appel réel ; seules quelques-unes sont dessinées.
+        <template v-if="lastReadAt">Lu à {{ formatTime(lastReadAt.toISOString()) }}. </template>{{ supported ? 'Une camionnette est un échange réel.' : 'Une camionnette est un appel réel ; seules quelques-unes sont dessinées.' }}
       </p>
     </div>
     <p v-if="banner" data-test="supervision-banner" role="alert" class="flex items-start gap-2 rounded-card bg-danger/10 p-4 text-sm font-semibold text-danger">
@@ -63,14 +93,21 @@ const selectService = (id: ServiceId) => select(id, true)
     </p>
     <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div class="h-[56vh] min-h-[320px] lg:h-[calc(100vh-220px)] lg:min-h-[520px]">
-        <CityView ref="city" :states="states" :selected="selected" :alarm="recentError" @select="select($event)" />
+        <CityView ref="city" :states="states" :selected="current ? null : selected" :alarm="recentError" @select="select($event)" />
       </div>
       <div class="flex flex-col gap-4 lg:h-[max(520px,calc(100vh-220px))]">
-        <ServiceSheet ref="sheet" class="scroll-mt-4 lg:max-h-[58%] lg:shrink-0 lg:overflow-y-auto" :node="selected" :state="states[selected]" :health="services[selected as ServiceId]" />
+        <div ref="sheet" class="scroll-mt-4 rounded-card lg:max-h-[58%] lg:shrink-0 lg:overflow-y-auto">
+          <ExchangeSheet v-if="current" :exchange="current" @replay="replay" @close="chosen = null" />
+          <ServiceSheet v-else :node="selected" :state="states[selected]" :health="services[selected as ServiceId]" />
+        </div>
         <section class="flex min-h-0 flex-col rounded-card border border-border bg-surface p-4 lg:flex-1">
-          <TabBar v-model="tab" :tabs="tabs" aria-label="Services et erreurs" test-prefix="supervision-tab" />
+          <TabBar v-model="tab" :tabs="tabs" aria-label="Échanges, services et erreurs" test-prefix="supervision-tab" />
           <div class="mt-3 min-h-0 px-1 lg:flex-1 lg:overflow-y-auto">
-            <ServiceList v-if="tab === 'services'" :states="states" :services="services" :selected="selected" @select="select($event, true)" />
+            <ExchangeList
+              v-if="tab === 'exchanges'" v-model:everything="everything" :exchanges="exchanges" :selected="current?.id ?? null"
+              :frozen="isFrozen" :waiting="waiting" @select="selectExchange" @freeze="toggleFreeze"
+            />
+            <ServiceList v-else-if="tab === 'services'" :states="states" :services="services" :selected="selected" @select="select($event, true)" />
             <ErrorList v-else :errors="errors" :since="snapshot?.startedAt ?? null" @select="selectService" />
           </div>
         </section>

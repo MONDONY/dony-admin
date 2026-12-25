@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { CITY_NODES, CITY_ROADS, roadOf, type NodeId, type NodeTone } from './cityNodes'
 import { buildPath, pointOn, type RoadPath } from './roads'
+import type { Leg } from './exchangePath'
 import type { ServiceId } from '@/features/supervision/types/index'
 
 /**
@@ -52,15 +53,23 @@ export const MAX_VANS_PER_SERVICE = 4
 export const MAX_VANS = 28
 const HOME_DIRECTION = new THREE.Vector3(0.3, 0.84, 1).normalize()
 
+interface VanLeg {
+  path: RoadPath
+  color: number
+  /** Étape déduite : la camionnette y est à demi transparente. */
+  ghost: boolean
+  /** L'échange a échoué au bout de ce tronçon. */
+  fails: boolean
+  bell: boolean
+}
+
 interface Van {
   group: THREE.Group
   body: THREE.MeshLambertMaterial
-  out: RoadPath
-  back: RoadPath
+  legs: VanLeg[]
+  leg: number
   progress: number
-  returning: boolean
   delay: number
-  failed: boolean
   hold: number
 }
 
@@ -479,7 +488,7 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
     ), 0, 0, 0, bell)
     place(new THREE.Mesh(new THREE.SphereGeometry(0.36, 18, 14), paint(TERRA)), 0, -2.5, 0, bell)
     moving.push((_dt, t) => {
-      const ringing = vans.some(v => !v.failed && v.returning && v.back === paths['SERVER>NOTIFICATIONS']!.back && v.progress < 0.4)
+      const ringing = vans.some(v => v.legs[v.leg]?.bell && v.progress < 0.4)
       bell.rotation.z = ringing ? Math.sin(t * 22) * 0.26 : bell.rotation.z * 0.9
     })
   }
@@ -575,10 +584,9 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
   const vans: Van[] = []
   const wheelGeometry = new THREE.CylinderGeometry(0.21, 0.21, 0.14, 14).rotateZ(Math.PI / 2)
 
-  function addVan(service: ServiceId, delay: number, failed: boolean) {
-    const road = paths[roadOf(service)]!
+  function addVan(legs: VanLeg[], delay: number) {
     const group = new THREE.Group()
-    const body = new THREE.MeshLambertMaterial({ color: BLUE })
+    const body = new THREE.MeshLambertMaterial({ color: legs[0]!.color, transparent: true })
     box(group, 1.02, 0.98, 1.45, body, 0, 0.3, -0.32)
     box(group, 0.98, 0.72, 0.72, 'wall', 0, 0.3, 0.82)
     box(group, 0.9, 0.34, 0.1, INK, 0, 0.62, 1.16, false)
@@ -587,14 +595,61 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
     group.scale.setScalar(1.15)
     group.visible = false
     scene.add(group)
-    vans.push({ group, body, out: road.out, back: road.back, progress: 0, returning: false, delay, failed, hold: 0 })
+    vans.push({ group, body, legs, leg: 0, progress: 0, delay, hold: 0 })
   }
 
   /** Dessine les appels d'une lecture, étalés sur `spreadSeconds` pour ne pas partir en paquet. */
   function drive(service: ServiceId, calls: number, failed: boolean, spreadSeconds = 4) {
     if (!options.motion) return
     const count = Math.min(calls, MAX_VANS_PER_SERVICE, Math.max(0, MAX_VANS - vans.length))
-    for (let i = 0; i < count; i++) addVan(service, failed ? 0 : (i + Math.random()) * spreadSeconds / count, failed)
+    const road = paths[roadOf(service)]!
+    const legs: VanLeg[] = [
+      { path: road.out, color: BLUE, ghost: false, fails: failed, bell: false },
+      { path: road.back, color: failed ? RED : 0xffffff, ghost: false, fails: false, bell: service === 'NOTIFICATIONS' && !failed },
+    ]
+    for (let i = 0; i < count; i++) addVan(legs, failed ? 0 : (i + Math.random()) * spreadSeconds / count)
+  }
+
+  const roadPath = (leg: Leg) => paths[leg.road]![leg.back ? 'back' : 'out']
+
+  /** Une camionnette refait le trajet d'un échange. Elle s'arrête, en rouge, là où il a échoué. */
+  function travel(legs: Leg[], delay = 0) {
+    if (!options.motion || !legs.length || vans.length >= MAX_VANS) return
+    addVan(legs.map(l => ({
+      path: roadPath(l), color: l.back ? 0xffffff : BLUE, ghost: l.deduced, fails: l.fails,
+      bell: l.road.startsWith('NOTIFICATIONS>') || (l.back && l.road === 'SERVER>NOTIFICATIONS'),
+    })), delay)
+  }
+
+  /* ---- trajet allumé de l'échange choisi ---- */
+  const trail = new THREE.Group()
+  const trailMaterials = {
+    blue: new THREE.MeshBasicMaterial({ color: BLUE, side: THREE.DoubleSide }),
+    red: new THREE.MeshBasicMaterial({ color: RED, side: THREE.DoubleSide }),
+  }
+  scene.add(trail)
+  /** Ruban posé sur la voie. En pointillés quand l'étape est déduite. */
+  function ribbon(path: RoadPath, dashed: boolean) {
+    const at: number[] = []
+    const faces: number[] = []
+    const count = Math.max(1, Math.round(path.length / 0.7))
+    for (let i = 0; i <= count; i++) {
+      const p = pointOn(path, i / count)
+      const [x, z] = [Math.cos(p.heading) * 0.17, -Math.sin(p.heading) * 0.17]
+      at.push(p.x + x, 0.13, p.z + z, p.x - x, 0.13, p.z - z)
+      if (i > 0 && !(dashed && i % 2)) faces.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1)
+    }
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
+    geometry.setIndex(faces)
+    return geometry
+  }
+  function highlight(legs: Leg[]) {
+    for (const m of [...trail.children] as THREE.Mesh[]) {
+      trail.remove(m)
+      m.geometry.dispose()
+    }
+    for (const l of legs) trail.add(new THREE.Mesh(ribbon(roadPath(l), l.deduced), l.fails ? trailMaterials.red : trailMaterials.blue))
   }
 
   function moveVans(dt: number) {
@@ -605,21 +660,30 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
         continue
       }
       v.group.visible = true
-      if (v.hold > 0) v.hold -= dt
-      else v.progress += dt * SPEED / v.out.length
-      if (v.progress >= 1 && !v.returning) {
-        v.returning = true
+      if (v.hold > 0) {
+        v.hold -= dt
+        if (v.hold > 0) continue
+        v.leg++
         v.progress = 0
-        // Un échec reste arrêté devant le service, en rouge, avant de repartir.
-        v.hold = v.failed ? 2.5 : 0.25
-        v.body.color.setHex(v.failed ? RED : 0xffffff)
-      } else if (v.progress >= 1) {
+      } else {
+        v.progress += dt * SPEED / v.legs[v.leg]!.path.length
+      }
+      const current = v.legs[v.leg]
+      if (!current) {
         scene.remove(v.group)
         v.body.dispose()
         vans.splice(i, 1)
         continue
       }
-      const p = v.returning && v.hold > 0 ? pointOn(v.out, 1) : pointOn(v.returning ? v.back : v.out, v.progress)
+      if (v.progress >= 1) {
+        // Un échec reste arrêté devant le service, en rouge ; sinon une courte pause, puis la suite.
+        v.hold = current.fails ? 2.5 : 0.25
+        if (current.fails) v.body.color.setHex(RED)
+      } else {
+        v.body.color.setHex(current.color)
+        v.body.opacity = current.ghost ? 0.45 : 1
+      }
+      const p = pointOn(current.path, v.progress)
       v.group.position.set(p.x, 0.1, p.z)
       v.group.rotation.y = p.heading
     }
@@ -767,13 +831,14 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
         material?.dispose()
       }
     })
+    for (const m of Object.values(trailMaterials)) m.dispose()
     renderer.dispose()
   }
 
   setDark(options.dark)
   home(true)
   return {
-    frame, resize, setTones, setAlarm, setSelected, setDark, drive, screenOf, home, focus, zoom, turn, dispose,
+    frame, resize, setTones, setAlarm, setSelected, setDark, drive, travel, highlight, screenOf, home, focus, zoom, turn, dispose,
     vanCount: () => vans.length,
   }
 }
