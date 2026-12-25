@@ -15,9 +15,12 @@ import { formatTime } from '@/features/supervision/lib/serviceTexts'
 import type { NodeId } from '@/features/supervision/lib/cityNodes'
 import type { Exchange, LinkState, ServiceId } from '@/features/supervision/types/index'
 
+/** `compact` : app mobile. Une colonne qui défile avec la page, et pas de fiche tant que rien n'est choisi. */
+const props = withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
+
 const city = ref<InstanceType<typeof CityView> | null>(null)
 const sheet = ref<HTMLElement | null>(null)
-const selected = ref<NodeId>('SERVER')
+const selected = ref<NodeId | null>(props.compact ? null : 'SERVER')
 const tab = ref<'exchanges' | 'services' | 'errors'>('services')
 
 const { snapshot, services, errors, states, link, loading, unavailable, error, lastReadAt, recentError } =
@@ -38,6 +41,7 @@ const chosen = ref<Exchange | null>(null)
 const current = computed(() => (chosen.value ? latest(chosen.value.id) ?? chosen.value : null))
 watch(current, (e, before) => city.value?.highlight(e ? legsOf(e) : [], !!e && e.id !== before?.id))
 function selectExchange(e: Exchange) {
+  if (props.compact) selected.value = null
   chosen.value = e
   replay()
   showSheet()
@@ -64,6 +68,11 @@ const tabs = computed(() => [
 
 function select(id: NodeId, move = false) {
   chosen.value = null
+  // Sur un téléphone, retoucher le même bâtiment referme sa fiche et rend la place à la liste.
+  if (props.compact && selected.value === id) {
+    selected.value = null
+    return
+  }
   selected.value = id
   if (id === 'TOWER') tab.value = 'errors'
   if (!move) return
@@ -85,27 +94,27 @@ const selectService = (id: ServiceId) => select(id, true)
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
       <p class="font-display text-lg font-extrabold" :class="troubled > 0 && 'text-danger'" data-test="supervision-summary" role="status">{{ summary }}</p>
       <p class="text-sm tabular-nums text-text-muted">
-        <template v-if="lastReadAt">Lu à {{ formatTime(lastReadAt.toISOString()) }}. </template>{{ supported ? 'Une camionnette est un échange réel.' : 'Une camionnette est un appel réel ; seules quelques-unes sont dessinées.' }}
+        <template v-if="lastReadAt">Lu à {{ formatTime(lastReadAt.toISOString()) }}. </template><template v-if="!compact">{{ supported ? 'Une camionnette est un échange réel.' : 'Une camionnette est un appel réel ; seules quelques-unes sont dessinées.' }}</template>
       </p>
     </div>
     <p v-if="banner" data-test="supervision-banner" role="alert" class="flex items-start gap-2 rounded-card bg-danger/10 p-4 text-sm font-semibold text-danger">
       <TriangleAlert class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{{ banner }}
     </p>
-    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <div class="h-[56vh] min-h-[320px] lg:h-[calc(100vh-220px)] lg:min-h-[520px]">
+    <div class="grid gap-4" :class="!compact && 'lg:grid-cols-[minmax(0,1fr)_340px]'">
+      <div :class="compact ? 'h-[34vh] min-h-[240px]' : 'h-[56vh] min-h-[320px] lg:h-[calc(100vh-220px)] lg:min-h-[520px]'">
         <CityView ref="city" :states="states" :selected="current ? null : selected" :alarm="recentError" @select="select($event)" />
       </div>
-      <div class="flex flex-col gap-4 lg:h-[max(520px,calc(100vh-220px))]">
-        <div ref="sheet" class="scroll-mt-4 rounded-card lg:max-h-[58%] lg:shrink-0 lg:overflow-y-auto">
+      <div class="flex min-w-0 flex-col gap-4" :class="!compact && 'lg:h-[max(520px,calc(100vh-220px))]'">
+        <div v-show="current || selected" ref="sheet" class="scroll-mt-4 rounded-card" :class="!compact && 'lg:max-h-[58%] lg:shrink-0 lg:overflow-y-auto'">
           <ExchangeSheet v-if="current" :exchange="current" @replay="replay" @close="chosen = null" />
-          <ServiceSheet v-else :node="selected" :state="states[selected]" :health="services[selected as ServiceId]" />
+          <ServiceSheet v-else-if="selected" :node="selected" :state="states[selected]" :health="services[selected as ServiceId]" />
         </div>
-        <section class="flex min-h-0 flex-col rounded-card border border-border bg-surface p-4 lg:flex-1">
+        <section class="flex min-h-0 flex-col rounded-card border border-border bg-surface" :class="compact ? 'p-3' : 'p-4 lg:flex-1'">
           <TabBar v-model="tab" :tabs="tabs" aria-label="Échanges, services et erreurs" test-prefix="supervision-tab" />
-          <div class="mt-3 min-h-0 px-1 lg:flex-1 lg:overflow-y-auto">
+          <div class="mt-3 min-h-0 px-1" :class="!compact && 'lg:flex-1 lg:overflow-y-auto'">
             <ExchangeList
               v-if="tab === 'exchanges'" v-model:everything="everything" :exchanges="exchanges" :selected="current?.id ?? null"
-              :frozen="isFrozen" :waiting="waiting" @select="selectExchange" @freeze="toggleFreeze"
+              :frozen="isFrozen" :waiting="waiting" :page-size="compact ? 30 : undefined" @select="selectExchange" @freeze="toggleFreeze"
             />
             <ServiceList v-else-if="tab === 'services'" :states="states" :services="services" :selected="selected" @select="select($event, true)" />
             <ErrorList v-else :errors="errors" :since="snapshot?.startedAt ?? null" @select="selectService" />

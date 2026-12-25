@@ -88,7 +88,9 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(26, 1, 1, 600)
   const renderer = options.createRenderer?.(canvas) ?? defaultRenderer(canvas)
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+  // Téléphone : un peu moins de points et d'ombres, pour la batterie et la fluidité.
+  const small = window.innerWidth < 640
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2))
 
   const themed = {} as Record<Themed, THREE.MeshLambertMaterial>
   for (const key of ['ground', 'block', 'line', 'road', 'wall', 'side', 'glass', 'leaf', 'trunk'] as Themed[]) {
@@ -106,7 +108,7 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
   const sun = new THREE.DirectionalLight(0xffffff)
   sun.position.set(-30, 58, 34)
   sun.castShadow = true
-  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.mapSize.setScalar(small ? 1024 : 2048)
   sun.shadow.bias = -0.0006
   sun.shadow.normalBias = 0.05
   Object.assign(sun.shadow.camera, { left: -52, right: 52, top: 42, bottom: -42, near: 5, far: 150 })
@@ -697,6 +699,9 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
     // La molette fait défiler la page ; les boutons + et − rapprochent.
     enableZoom: false,
   })
+  // OrbitControls bloque tout geste du doigt sur le dessin : sur un téléphone, on ne pourrait plus faire
+  // défiler la page. Un glissé vertical défile, un glissé horizontal tourne la ville.
+  canvas.style.touchAction = 'pan-y'
   let goal: { target: THREE.Vector3; position: THREE.Vector3 } | null = null
   let touched = false
   const onStart = () => {

@@ -41,6 +41,11 @@ describe('createCity', () => {
     }
   })
 
+  it('laisse défiler la page au doigt par-dessus la ville', () => {
+    build()
+    expect(canvas.style.touchAction).toBe('pan-y')
+  })
+
   it('une camionnette par appel, dans la limite, puis elles repartent toutes', () => {
     const city = build()
     city.drive('STRIPE', 2, false)
