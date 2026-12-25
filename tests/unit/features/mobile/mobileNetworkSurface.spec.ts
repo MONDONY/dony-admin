@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -109,6 +110,8 @@ const SURFACE: Record<string, string[]> = {
     'useMobileNotifyOne().step', 'useMobileNotifyOne().term', 'useMobileNotifyOne().title', 'useMobileNotifyOne().titleMax',
     'useMobileNotifyOne().unreachableReason',
   ],
+  // Lecture seule de l'état des services et des échanges, par le tableau partagé avec l'ordinateur.
+  'app/pages/m/en-direct.vue': [],
   'app/pages/m/ensemble.vue': [
     'useMobileOverview()', 'useMobileOverview().canOpenAlerts', 'useMobileOverview().data', 'useMobileOverview().error',
     'useMobileOverview().hasPeriod', 'useMobileOverview().isLoading', 'useMobileOverview().load', 'useMobileOverview().period',
@@ -151,8 +154,10 @@ const SURFACE: Record<string, string[]> = {
 
 /** Fichiers hors mobile que les écrans `/m` atteignent : bibliothèques pures, stores, et trois services lus. */
 const REACHED_OUTSIDE_MOBILE = [
+  'app/components/ui/TabBar.vue',
   'app/composables/useApi.ts',
   'app/composables/useDeviceRegistration.ts',
+  'app/composables/useTheme.ts',
   'app/features/alerts/components/alertSeverity.ts',
   'app/features/alerts/lib/alertCatalog.ts',
   'app/features/auth/components/PasswordField.vue',
@@ -163,6 +168,24 @@ const REACHED_OUTSIDE_MOBILE = [
   'app/features/notifications/types/index.ts',
   'app/features/overview/services/overviewService.ts',
   'app/features/signalements/reportReasons.ts',
+  'app/features/supervision/components/CityView.vue',
+  'app/features/supervision/components/ErrorList.vue',
+  'app/features/supervision/components/ExchangeList.vue',
+  'app/features/supervision/components/ExchangeSheet.vue',
+  'app/features/supervision/components/ServiceList.vue',
+  'app/features/supervision/components/ServiceSheet.vue',
+  'app/features/supervision/components/StateBadge.vue',
+  'app/features/supervision/components/SupervisionBoard.vue',
+  'app/features/supervision/components/ToneBadge.vue',
+  'app/features/supervision/composables/useExchanges.ts',
+  'app/features/supervision/composables/useSupervision.ts',
+  'app/features/supervision/lib/cityNodes.ts',
+  'app/features/supervision/lib/cityScene.ts',
+  'app/features/supervision/lib/exchangePath.ts',
+  'app/features/supervision/lib/exchangeTexts.ts',
+  'app/features/supervision/lib/roads.ts',
+  'app/features/supervision/lib/serviceTexts.ts',
+  'app/features/supervision/services/supervisionService.ts',
   'app/features/support/lib/constants.ts',
   'app/features/support/lib/supportWorkbench.ts',
   'app/features/support/utils/format.ts',
@@ -199,6 +222,8 @@ const NET_ALLOW: Allow[] = [
   { file: 'app/features/overview/services/overviewService.ts', line: 'fetch(period?: OverviewPeriod): Promise<AdminOverview> {' },
   { file: 'app/features/overview/services/overviewService.ts', line: "if (!period) return useApi()<AdminOverview>('/admin/metrics/overview')" },
   { file: 'app/features/overview/services/overviewService.ts', line: "return useApi()<AdminOverview>('/admin/metrics/overview', { query: { period } })" },
+  { file: 'app/features/supervision/services/supervisionService.ts', line: "return useApi()<SupervisionSnapshot>('/admin/supervision', { timeout: 10_000, retry: 0 })" },
+  { file: 'app/features/supervision/services/supervisionService.ts', line: "return useApi()<ExchangesPage>('/admin/supervision/exchanges', { query: { after, everything }, timeout: 10_000, retry: 0 })" },
   { file: 'app/features/auth/composables/useFirebaseAuth.ts', line: 'const api = useApi()' },
   { file: 'app/composables/useDeviceRegistration.ts', line: 'const api = useApi()' },
 ]
@@ -261,6 +286,12 @@ describe('mobile network surface: static guard', () => {
     expect(violations(o, /\.(post|put|patch|delete)\s*\(|method:\s*['"](POST|PUT|PATCH|DELETE)/i, [ALLOW_AUTH_SET_DELETE])).toEqual([])
   })
 
+  it('live page: read only, no write call anywhere in its import graph', () => {
+    const l = crawl(['app/pages/m/en-direct.vue'])
+    expect(l.files).toContain('app/features/supervision/services/supervisionService.ts')
+    expect(violations(l, /\.(post|put|patch|delete)\s*\(|method:\s*['"](POST|PUT|PATCH|DELETE)/i, [ALLOW_AUTH_SET_DELETE])).toEqual([])
+  })
+
   it('diffuser page: no group send, audience, recipients export or user write in its import graph', () => {
     const d = crawl(['app/pages/m/diffuser.vue'])
     expect(d.files).toContain('app/features/mobile/services/mobileUsersService.ts')
@@ -315,6 +346,8 @@ const ALLOWED_READS = [
   'GET /admin/metrics/overview',
   'GET /admin/notifications/counters',
   'GET /admin/notifications/feed',
+  'GET /admin/supervision',
+  'GET /admin/supervision/exchanges',
   'GET /admin/support/tickets',
   'GET /admin/support/tickets/{uuid}',
   'GET /admin/users',
@@ -379,6 +412,7 @@ import { ALERTS_FEED_PERMISSIONS } from '@/features/mobile/lib/mobileAlerts'
 import { notificationsService } from '@/features/notifications/services/notificationsService'
 import AlertsPage from '@/pages/m/alertes/index.vue'
 import AlertPage from '@/pages/m/alertes/[id].vue'
+import LivePage from '@/pages/m/en-direct.vue'
 import OverviewPage from '@/pages/m/ensemble.vue'
 import SupportListPage from '@/pages/m/support/index.vue'
 import SupportPage from '@/pages/m/support/[id].vue'
@@ -415,6 +449,11 @@ net.respond = (method, url, opts) => {
     [`GET /admin/alerts/${U}`]: alert,
     [`POST /admin/alerts/${U}/claim`]: () => { net.state.claimed = true; return alert() },
     [`DELETE /admin/alerts/${U}/claim`]: () => { net.state.claimed = false; return alert() },
+    'GET /admin/supervision': () => ({ generatedAt: `${NOW}Z`, startedAt: `${NOW}Z`, checking: false, services: [], errors: [] }),
+    'GET /admin/supervision/exchanges': () => ({
+      startedAt: `${NOW}Z`, revision: 1,
+      exchanges: [{ id: 1, requestId: 'r', at: `${NOW}Z`, kind: 'CARD_PAYMENT', origin: 'APP', method: 'POST', route: '/bids/checkout', httpStatus: 200, durationMs: 5, result: 'DONE', sqlCount: 1, steps: [] }],
+    }),
     'GET /admin/metrics/overview': () => ({
       bids: { accepted: 2, inTransit: 3 }, queues: { unresolvedAlerts: 1, openDisputes: 0, pendingNoShows: 0, heldPayouts: 0 },
       period: { name: 'D7', signups: 4, deletedAccounts: 1, parcelsCancelled: 0, kycInProgress: 2 },
@@ -502,6 +541,16 @@ describe('mobile network surface: at runtime', () => {
     const w = await show(OverviewPage, { path: '/m/ensemble' })
     for (const chip of w.findAll('[data-test="period-chip"]')) { await chip.trigger('click'); await flushPromises() }
     expect(take()).toEqual(['GET /admin/metrics/overview'])
+  })
+
+  it('live: services and exchanges are read, whatever is touched', async () => {
+    // Auto-imports de Nuxt utilisés par useTheme ; sans WebGL ici, la ville laisse place aux listes.
+    Object.assign(globalThis, { ref, onMounted, onUnmounted })
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const w = await show(LivePage, { path: '/m/en-direct' })
+    await w.find('[data-test="exchange-row-1"]').trigger('click'); await flushPromises()
+    for (const b of w.findAll('button')) { await b.trigger('click'); await flushPromises() }
+    expect(take()).toEqual(['GET /admin/supervision', 'GET /admin/supervision/exchanges'])
   })
 
   it('support: list, read, assign (POST) and reply (POST) only', async () => {
