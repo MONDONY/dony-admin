@@ -1,4 +1,4 @@
-import type { ServiceError, ServiceHealth, ServiceId, SupervisionSnapshot } from '@/features/supervision/types/index'
+import type { Exchange, ExchangeStep, ExchangesPage, ServiceError, ServiceHealth, ServiceId, SupervisionSnapshot } from '@/features/supervision/types/index'
 import { SERVICE_ORDER } from '@/features/supervision/lib/serviceTexts'
 
 export const STARTED_AT = '2026-12-25T08:00:00Z'
@@ -20,3 +20,14 @@ export function snapshot(services: Partial<Record<ServiceId, Partial<ServiceHeal
     services: SERVICE_ORDER.map(id => health(id, services[id])), ...over,
   }
 }
+
+export const step = (service: ServiceId, over: Partial<ExchangeStep> = {}): ExchangeStep => ({
+  service, startMs: 5, durationMs: 40, calls: 1, failures: 0, code: null, deferred: false, ...over,
+})
+
+export const exchange = (over: Partial<Exchange> = {}): Exchange => ({
+  id: 1, requestId: '4be1c09d77aa', at: NOW, kind: 'CARD_PAYMENT', origin: 'SENDER_APP', method: 'POST', route: '/bids/checkout',
+  httpStatus: 200, durationMs: 420, result: 'DONE', sqlCount: 0, steps: [], ...over,
+})
+
+export const page = (exchanges: Exchange[] = [], revision = 1, startedAt = STARTED_AT): ExchangesPage => ({ startedAt, revision, exchanges })
