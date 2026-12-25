@@ -38,6 +38,13 @@ describe('navConfig', () => {
     expect(accounts.indexOf('/affiches')).toBe(accounts.indexOf('/gp-pro') + 1)
   })
 
+  it('« En direct » ouvre le domaine Système, sous le droit CONFIG_MANAGE', () => {
+    const e = ALL_NAV_ENTRIES.find(x => x.to === '/en-direct')
+    expect(e?.permission).toBe('CONFIG_MANAGE')
+    expect(e?.label).toBe('En direct')
+    expect(resolveActiveGroup('/en-direct')?.id).toBe('system')
+  })
+
   describe('resolveActiveEntry', () => {
     it('route exacte', () => {
       expect(resolveActiveEntry('/colis')?.to).toBe('/colis')
