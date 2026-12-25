@@ -3,7 +3,7 @@ import { useAuthStore, type AdminPermission } from '@/stores/auth'
 import { ALERTS_FEED_PERMISSIONS } from '@/features/mobile/lib/mobileAlerts'
 
 export interface MobileTab {
-  key: 'alertes' | 'ensemble' | 'support' | 'messages' | 'diffuser'
+  key: 'alertes' | 'ensemble' | 'en-direct' | 'support' | 'messages' | 'diffuser'
   to: string
   label: string
   /** L'onglet s'affiche si l'admin a au moins une de ces permissions (miroir de la page). */
@@ -14,6 +14,7 @@ export interface MobileTab {
 const ALL_TABS: readonly MobileTab[] = [
   { key: 'alertes', to: '/m/alertes', label: 'Alertes', anyOf: ALERTS_FEED_PERMISSIONS },
   { key: 'ensemble', to: '/m/ensemble', label: 'Ensemble', anyOf: ['METRICS_VIEW'] },
+  { key: 'en-direct', to: '/m/en-direct', label: 'En direct', anyOf: ['CONFIG_MANAGE'] },
   { key: 'support', to: '/m/support', label: 'Support', anyOf: ['SUPPORT_TICKET_VIEW'] },
   { key: 'messages', to: '/m/messages', label: 'Messages', anyOf: ['MODERATION_VIEW'] },
   { key: 'diffuser', to: '/m/diffuser', label: 'Diffuser', anyOf: ['NOTIFICATION_SEND'] },

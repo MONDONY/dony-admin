@@ -25,8 +25,8 @@ const CityStub = defineComponent({
   setup(_p, { expose }) { expose({ focus, drive, travel, highlight }); return () => h('div') },
 })
 
-async function board() {
-  const w = mount(SupervisionBoard, { global: { stubs: { CityView: CityStub } } })
+async function board(props = {}) {
+  const w = mount(SupervisionBoard, { props, global: { stubs: { CityView: CityStub } } })
   await flushPromises()
   return w
 }
@@ -161,5 +161,28 @@ describe('SupervisionBoard', () => {
     expect(drive).toHaveBeenCalled()
     w.unmount()
     vi.useRealTimers()
+  })
+
+  it('mobile : pas de fiche au départ, retoucher un service la referme, liste par morceaux', async () => {
+    const many = Array.from({ length: 45 }, (_, i) => exchange({ id: 45 - i }))
+    serve(() => Promise.resolve(snapshot()), () => Promise.resolve(page(many)))
+    const w = await board({ compact: true })
+    expect(w.find('[data-test="service-sheet"]').exists()).toBe(false)
+    expect(w.findAll('[data-test^="exchange-row-"]')).toHaveLength(30)
+    await w.get('[data-test="exchanges-more"]').trigger('click')
+    expect(w.findAll('[data-test^="exchange-row-"]')).toHaveLength(45)
+    expect(w.find('[data-test="exchanges-more"]').exists()).toBe(false)
+
+    await w.get('[data-test="supervision-tab-services"]').trigger('click')
+    await w.get('[data-test="service-row-STRIPE"]').trigger('click')
+    expect(w.get('[data-test="service-sheet"]').text()).toContain('Cartes (Stripe)')
+    await w.get('[data-test="service-row-STRIPE"]').trigger('click')
+    expect(w.find('[data-test="service-sheet"]').exists()).toBe(false)
+    w.getComponent(CityStub).vm.$emit('select', 'EMAIL')
+    await w.get('[data-test="supervision-tab-exchanges"]').trigger('click')
+    await w.get('[data-test="exchange-row-45"]').trigger('click')
+    await w.get('[data-test="exchange-close"]').trigger('click')
+    expect(w.find('[data-test="service-sheet"]').exists()).toBe(false)
+    w.unmount()
   })
 })

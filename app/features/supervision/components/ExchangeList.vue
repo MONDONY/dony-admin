@@ -1,12 +1,24 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import { Pause, Play } from 'lucide-vue-next'
 import ToneBadge from './ToneBadge.vue'
 import { RESULT_LABELS, RESULT_TONES, exchangeName } from '@/features/supervision/lib/exchangeTexts'
 import { formatDuration, formatTime } from '@/features/supervision/lib/serviceTexts'
 import type { Exchange } from '@/features/supervision/types/index'
 
-defineProps<{ exchanges: Exchange[]; selected: number | null; everything: boolean; frozen: boolean; waiting: number }>()
+const props = defineProps<{
+  exchanges: Exchange[]
+  selected: number | null
+  everything: boolean
+  frozen: boolean
+  waiting: number
+  /** Montrer la liste par morceaux : là où elle défile avec la page, 500 lignes seraient sans fin. */
+  pageSize?: number
+}>()
 const emit = defineEmits<{ select: [exchange: Exchange]; 'update:everything': [value: boolean]; freeze: [] }>()
+
+const pages = ref(1)
+const shown = computed(() => (props.pageSize ? props.exchanges.slice(0, props.pageSize * pages.value) : props.exchanges))
 
 const VIEWS = [{ all: false, label: 'Actions' }, { all: true, label: 'Tout' }]
 </script>
@@ -34,7 +46,7 @@ const VIEWS = [{ all: false, label: 'Actions' }, { all: true, label: 'Tout' }]
       Aucun échange depuis le démarrage du serveur. Le prochain apparaîtra ici.
     </p>
     <ul v-else class="-mx-1">
-      <li v-for="e in exchanges" :key="e.id">
+      <li v-for="e in shown" :key="e.id">
         <button
           type="button" :data-test="`exchange-row-${e.id}`" :aria-pressed="selected === e.id"
           class="flex min-h-11 w-full items-center gap-3 rounded-[10px] px-2 py-1.5 text-left transition-[background-color] hover:bg-surface-elevated"
@@ -49,5 +61,10 @@ const VIEWS = [{ all: false, label: 'Actions' }, { all: true, label: 'Tout' }]
         </button>
       </li>
     </ul>
+    <button
+      v-if="shown.length < exchanges.length" type="button" data-test="exchanges-more"
+      class="mt-2 min-h-11 w-full rounded-btn bg-surface-elevated text-sm font-semibold"
+      @click="pages++"
+    >Voir plus</button>
   </div>
 </template>

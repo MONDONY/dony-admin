@@ -8,15 +8,16 @@ describe('useMobileTabs', () => {
     seedAuth('SUPER_ADMIN')
   })
 
-  it('tabs_keepOrder_alertes_ensemble_support_messages_diffuser', () => {
+  it('tabs_keepOrder_alertes_ensemble_enDirect_support_messages_diffuser', () => {
     expect(useMobileTabs().value.map(t => t.key))
-      .toEqual(['alertes', 'ensemble', 'support', 'messages', 'diffuser'])
+      .toEqual(['alertes', 'ensemble', 'en-direct', 'support', 'messages', 'diffuser'])
   })
 
   it('exposes paths, French labels and permissions (any one of the list opens the tab)', () => {
     expect(useMobileTabs().value.map(t => [t.to, t.label, t.anyOf])).toEqual([
       ['/m/alertes', 'Alertes', ALERTS_FEED_PERMISSIONS],
       ['/m/ensemble', 'Ensemble', ['METRICS_VIEW']],
+      ['/m/en-direct', 'En direct', ['CONFIG_MANAGE']],
       ['/m/support', 'Support', ['SUPPORT_TICKET_VIEW']],
       ['/m/messages', 'Messages', ['MODERATION_VIEW']],
       ['/m/diffuser', 'Diffuser', ['NOTIFICATION_SEND']],
@@ -38,13 +39,13 @@ describe('useMobileTabs', () => {
   it('tabs_hideEveryTabWithoutItsPermission', () => {
     seedAuth('ADMIN', {
       ...Object.fromEntries(ALERTS_FEED_PERMISSIONS.map(p => [p, false])),
-      METRICS_VIEW: false, MODERATION_VIEW: false, NOTIFICATION_SEND: false,
+      METRICS_VIEW: false, CONFIG_MANAGE: false, MODERATION_VIEW: false, NOTIFICATION_SEND: false,
     })
     expect(useMobileTabs().value).toEqual([])
   })
 
   it('keeps only the permitted tabs, in order', () => {
     seedAuth('ADMIN', { METRICS_VIEW: false, MODERATION_VIEW: false })
-    expect(useMobileTabs().value.map(t => t.key)).toEqual(['alertes', 'support', 'diffuser'])
+    expect(useMobileTabs().value.map(t => t.key)).toEqual(['alertes', 'en-direct', 'support', 'diffuser'])
   })
 })

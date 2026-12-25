@@ -74,3 +74,15 @@ test('suit un échange en échec, étape par étape', async ({ page }) => {
   await page.locator('[data-test="exchange-close"]').click()
   await expect(page.locator('[data-test="service-sheet"]')).toBeVisible()
 })
+
+test('version mobile : la page tient dans l’écran et déplie un échange', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 })
+  await open(page, read => ({ status: 200, body: snapshot(read) }))
+  await serveExchanges(page)
+  await page.goto('/m/en-direct')
+  await page.locator('[data-test="exchange-row-4"]').click()
+  await expect(page.locator('[data-test="exchange-advice"]')).toContainText('Pas de réponse à temps.')
+  const main = page.locator('main')
+  expect(await main.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
+  await expect(page.locator('[data-tab="en-direct"]')).toHaveAttribute('aria-current', 'page')
+})

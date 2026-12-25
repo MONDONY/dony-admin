@@ -32,7 +32,7 @@ describe('mobile layout', () => {
   })
 
   it('renders only the permitted tabs', async () => {
-    seedAuth('ADMIN', { METRICS_VIEW: false, NOTIFICATION_SEND: false })
+    seedAuth('ADMIN', { METRICS_VIEW: false, CONFIG_MANAGE: false, NOTIFICATION_SEND: false })
     const w = mountLayout()
     await flushPromises()
     const labels = w.findAll('[data-test="mobile-tab"]').map(t => t.text().replace(/\d+\+?$/, '').trim())

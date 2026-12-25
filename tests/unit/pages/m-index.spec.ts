@@ -15,7 +15,7 @@ import { ALERTS_FEED_PERMISSIONS } from '@/features/mobile/lib/mobileAlerts'
 
 /** L'onglet Alertes s'ouvre avec n'importe quel droit du fil : tous retirés. */
 const NO_FEED = Object.fromEntries(ALERTS_FEED_PERMISSIONS.map(p => [p, false]))
-const NO_TABS = { ...NO_FEED, METRICS_VIEW: false, MODERATION_VIEW: false, NOTIFICATION_SEND: false }
+const NO_TABS = { CONFIG_MANAGE: false, ...NO_FEED, METRICS_VIEW: false, MODERATION_VIEW: false, NOTIFICATION_SEND: false }
 
 describe('/m index', () => {
   beforeEach(() => {
