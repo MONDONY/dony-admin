@@ -102,6 +102,8 @@ export interface AdminBidShoppingOrder {
 export interface AdminBidShoppingAddress {
   label?: string | null; street?: string | null; extra?: string | null; postalCode?: string | null; city?: string | null
   country?: string | null; recipientName?: string | null
+  /** Numéro que le voyageur a choisi pour le livreur, pas celui de son compte. */
+  phone?: string | null
 }
 /** Achat en ligne d'un colis. Le back omet les champs vides (`undefined`). */
 export interface AdminBidShopping {

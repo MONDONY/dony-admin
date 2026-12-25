@@ -73,6 +73,9 @@ describe('BidShoppingTab', () => {
     const address = text(w, 'shopping-address')
     for (const part of ['Moussa D.', '12 rue des Lilas', 'Bâtiment B', '93100 Montreuil', 'France']) expect(address).toContain(part)
     expect(text(w, 'shopping-consent')).toContain('22 déc. 2026')
+    // Back sans le champ, ou voyageur qui n'a pas donné de numéro : rien de vide à lire.
+    expect(address).not.toContain('livreur')
+    expect(text(mountTab({ address: { ...ordered.address, phone: '+33612345678' } }), 'shopping-address')).toContain('Pour le livreur : +33612345678')
     expect(text(w, 'shopping-address-revealed')).toContain('22 déc. 2026')
     expect(text(w, 'shopping-expected')).toContain('31 décembre 2026')
     expect(text(w, 'shopping-received')).toBe('Pas encore reçu')

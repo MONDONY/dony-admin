@@ -30,7 +30,7 @@ const cartLink = computed(() => safeHttpsUrl(s.value.cartUrl))
 const address = computed(() => {
   const a = s.value.addressStatus === 'VISIBLE' ? s.value.address : null
   if (!a) return null
-  return [a.recipientName, a.street, a.extra, [a.postalCode, a.city].filter(Boolean).join(' '), countryName(a.country)].filter(Boolean) as string[]
+  return [a.recipientName, a.street, a.extra, [a.postalCode, a.city].filter(Boolean).join(' '), countryName(a.country), a.phone && `Pour le livreur : ${a.phone}`].filter(Boolean) as string[]
 })
 
 const reception = computed(() => s.value.reception ?? null)
