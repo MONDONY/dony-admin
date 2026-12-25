@@ -45,3 +45,32 @@ test('serveur arrêté : le dit au lieu de montrer un ancien état', async ({ pa
   await expect(page.locator('[data-test="supervision-banner"]')).toContainText('Le serveur Yadony ne répond pas')
   await expect(page.locator('[data-test="service-row-STRIPE"]')).toContainText('Pas de mesure')
 })
+
+const step = (service: string, over = {}) => ({ service, startMs: 20, durationMs: 60, calls: 1, failures: 0, code: null, deferred: false, ...over })
+const exchange = (id: number, over = {}) => ({
+  id, requestId: `4be1c09d77a${id}`, at: new Date().toISOString(), kind: 'CARD_PAYMENT', origin: 'SENDER_APP', method: 'POST', route: '/bids/checkout',
+  httpStatus: 200, durationMs: 180, result: 'DONE', sqlCount: 6, steps: [], ...over,
+})
+const EXCHANGES = [
+  exchange(5, { kind: 'MESSAGE_SENT', origin: 'TRAVELER_APP', route: '/internal/messaging/notify', durationMs: 96, sqlCount: 9, steps: [step('NOTIFICATIONS', { durationMs: 71 })] }),
+  exchange(4, { httpStatus: 503, result: 'FAILED', durationMs: 5030, steps: [step('STRIPE', { durationMs: 5000, failures: 1, code: 'TIMEOUT' })] }),
+  exchange(3, { kind: 'PARCEL_PHOTO', origin: 'TRAVELER_APP', route: '/bids/photos', steps: [step('STORAGE', { calls: 2 })] }),
+  exchange(2, { httpStatus: 402, result: 'REFUSED', steps: [step('STRIPE', { durationMs: 640 })] }),
+  exchange(1, { kind: 'TRIP_PUBLISHED', origin: 'TRAVELER_APP', route: '/announcements', httpStatus: 201, result: 'INCOMPLETE', steps: [step('NOTIFICATIONS', { calls: 12, failures: 1, code: 'UNAUTHENTICATED', deferred: true })] }),
+]
+async function serveExchanges(page: Page) {
+  await page.route('**/api/v1/admin/supervision/exchanges**', (route) => {
+    const after = Number(new URL(route.request().url()).searchParams.get('after'))
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ startedAt: '2026-12-25T06:00:00Z', revision: 5, exchanges: after ? [] : EXCHANGES }) })
+  })
+}
+
+test('suit un échange en échec, étape par étape', async ({ page }) => {
+  await open(page, read => ({ status: 200, body: snapshot(read) }))
+  await serveExchanges(page)
+  await page.locator('[data-test="exchange-row-4"]').click()
+  await expect(page.locator('[data-test="exchange-advice"]')).toContainText('Pas de réponse à temps.')
+  await expect(page.locator('[data-test="exchange-stage-STRIPE"]')).toContainText('5,0 s')
+  await page.locator('[data-test="exchange-close"]').click()
+  await expect(page.locator('[data-test="service-sheet"]')).toBeVisible()
+})

@@ -8,13 +8,21 @@ const focus = vi.fn()
 
 import SupervisionBoard from '@/features/supervision/components/SupervisionBoard.vue'
 import CityView from '@/features/supervision/components/CityView.vue'
-import { failure, snapshot } from './fixtures'
+import { exchange, failure, page, snapshot, step } from './fixtures'
+
+const travel = vi.fn()
+const highlight = vi.fn()
+const drive = vi.fn()
+/** Réponses par adresse : l'état des services et les échanges sont lus séparément. */
+function serve(state: () => Promise<unknown>, exchanges: () => Promise<unknown> = () => Promise.reject({ status: 404 })) {
+  api.mockImplementation((url: string) => (url.endsWith('/exchanges') ? exchanges() : state()))
+}
 
 const CityStub = defineComponent({
   name: 'CityStub',
   props: { states: Object, selected: String, alarm: Boolean },
   emits: ['select'],
-  setup(_p, { expose }) { expose({ focus, drive: vi.fn() }); return () => h('div') },
+  setup(_p, { expose }) { expose({ focus, drive, travel, highlight }); return () => h('div') },
 })
 
 async function board() {
@@ -24,10 +32,10 @@ async function board() {
 }
 
 describe('SupervisionBoard', () => {
-  beforeEach(() => { api.mockReset(); focus.mockReset() })
+  beforeEach(() => { api.mockReset(); for (const f of [focus, drive, travel, highlight]) f.mockReset() })
 
   it('tout va bien : le dit, avec un état par service', async () => {
-    api.mockResolvedValue(snapshot({ MOBILE_MONEY: { state: 'DISABLED' }, EMAIL: { state: 'UNKNOWN', averageMs: null } }))
+    serve(() => Promise.resolve(snapshot({ MOBILE_MONEY: { state: 'DISABLED' }, EMAIL: { state: 'UNKNOWN', averageMs: null } })))
     const w = await board()
     expect(w.get('[data-test="supervision-summary"]').text()).toBe('Aucun service en panne')
     expect(w.get('[data-test="service-row-MOBILE_MONEY"]').text()).toContain('Désactivé')
@@ -39,10 +47,10 @@ describe('SupervisionBoard', () => {
   })
 
   it('service en panne : résumé, fiche avec effet et piste, caméra dessus', async () => {
-    api.mockResolvedValue(snapshot({
+    serve(() => Promise.resolve(snapshot({
       STRIPE: { state: 'DOWN', recentFailures: 3, lastFailureCode: '401', lastFailureAt: '2026-12-25T13:58:00Z' },
       EMAIL: { state: 'DOWN' },
-    }))
+    })))
     const w = await board()
     expect(w.get('[data-test="supervision-summary"]').text()).toBe('2 services en panne')
     await w.get('[data-test="service-row-STRIPE"]').trigger('click')
@@ -55,7 +63,7 @@ describe('SupervisionBoard', () => {
   })
 
   it('la tour ouvre la liste des erreurs ; une erreur se déplie avec son numéro', async () => {
-    api.mockResolvedValue(snapshot({}, { errors: [failure(), failure({ id: 2, service: 'SERVER', code: 'NullPointerException', route: null, requestId: null })] }))
+    serve(() => Promise.resolve(snapshot({}, { errors: [failure(), failure({ id: 2, service: 'SERVER', code: 'NullPointerException', route: null, requestId: null })] })))
     const w = await board()
     w.getComponent(CityStub).vm.$emit('select', 'TOWER')
     await flushPromises()
@@ -73,7 +81,7 @@ describe('SupervisionBoard', () => {
   })
 
   it('serveur injoignable : bandeau clair', async () => {
-    api.mockRejectedValue({ status: 502 })
+    serve(() => Promise.reject({ status: 502 }))
     const w = await board()
     expect(w.get('[data-test="supervision-banner"]').text()).toContain('Le serveur Yadony ne répond pas')
     expect(w.get('[data-test="supervision-summary"]').text()).toBe('1 service en panne')
@@ -81,10 +89,77 @@ describe('SupervisionBoard', () => {
   })
 
   it('ancien serveur : page indisponible, sans fausse panne', async () => {
-    api.mockRejectedValue({ status: 404 })
+    serve(() => Promise.reject({ status: 404 }))
     const w = await board()
     expect(w.find('[data-test="supervision-unavailable"]').exists()).toBe(true)
     expect(w.findComponent(CityView).exists()).toBe(false)
     w.unmount()
+  })
+
+  it('ouvre sur les échanges ; un clic allume le trajet et montre les étapes', async () => {
+    const paid = exchange({ id: 7, sqlCount: 6, steps: [step('STRIPE', { durationMs: 380, calls: 2 })] })
+    serve(() => Promise.resolve(snapshot()), () => Promise.resolve(page([paid])))
+    const w = await board()
+    expect(w.get('[data-test="exchange-row-7"]').text()).toContain('Paiement par carte')
+    await w.get('[data-test="exchange-row-7"]').trigger('click')
+    const sheet = w.get('[data-test="exchange-sheet"]')
+    expect(sheet.get('[data-test="exchange-stage-STRIPE"]').text()).toContain('2 fois, 380 ms')
+    expect(sheet.get('[data-test="exchange-stage-DATABASE"]').text()).toContain('6 requêtes')
+    expect(sheet.text()).toContain('4be1c09d77aa')
+    expect(sheet.find('[data-test="exchange-advice"]').exists()).toBe(false)
+    expect(highlight).toHaveBeenLastCalledWith(expect.arrayContaining([expect.objectContaining({ road: 'SERVER>STRIPE' })]), true)
+    expect(travel).toHaveBeenCalledTimes(1)
+    await w.get('[data-test="exchange-replay"]').trigger('click')
+    expect(travel).toHaveBeenCalledTimes(2)
+    await w.get('[data-test="exchange-close"]').trigger('click')
+    expect(w.find('[data-test="service-sheet"]').exists()).toBe(true)
+    expect(highlight).toHaveBeenLastCalledWith([], false)
+    w.unmount()
+  })
+
+  it('échange en échec : dit où ça casse et quoi vérifier ; choisir un bâtiment ferme la fiche', async () => {
+    const broken = exchange({ httpStatus: 503, result: 'FAILED', steps: [step('STRIPE', { failures: 1, code: 'TIMEOUT' })] })
+    serve(() => Promise.resolve(snapshot()), () => Promise.resolve(page([broken])))
+    const w = await board()
+    await w.get('[data-test="exchange-row-1"]').trigger('click')
+    expect(w.get('[data-test="exchange-advice"]').text()).toContain('Cartes (Stripe). Pas de réponse à temps.')
+    w.getComponent(CityStub).vm.$emit('select', 'EMAIL')
+    await flushPromises()
+    expect(w.find('[data-test="exchange-sheet"]').exists()).toBe(false)
+    expect(w.get('[data-test="service-sheet"]').text()).toContain('E-mails')
+    w.unmount()
+  })
+
+  it('nouveaux échanges : une camionnette chacun, plus d’appels regroupés ; figer garde la liste', async () => {
+    vi.useFakeTimers()
+    let reads = 0
+    serve(
+      () => Promise.resolve(snapshot({ STRIPE: { totalCalls: 10 + reads * 5 } })),
+      () => Promise.resolve(reads++ === 0 ? page([exchange({ id: 1 })]) : reads === 2 ? page([exchange({ id: 2 }), exchange({ id: 3 })], 3) : page([], 3)),
+    )
+    const w = await board()
+    await w.get('[data-test="exchanges-freeze"]').trigger('click')
+    await vi.advanceTimersByTimeAsync(5200)
+    expect(travel).toHaveBeenCalledTimes(2)
+    expect(drive).not.toHaveBeenCalled()
+    expect(w.find('[data-test="exchange-row-3"]').exists()).toBe(false)
+    expect(w.get('[data-test="exchanges-freeze"]').text()).toBe('Reprendre (2)')
+    await w.get('[data-test="exchanges-freeze"]').trigger('click')
+    expect(w.find('[data-test="exchange-row-3"]').exists()).toBe(true)
+    w.unmount()
+    vi.useRealTimers()
+  })
+
+  it('serveur pas encore à jour : pas d’onglet Échanges, les appels regroupés restent', async () => {
+    vi.useFakeTimers()
+    let reads = 0
+    serve(() => Promise.resolve(snapshot({ STRIPE: { totalCalls: 10 + reads++ } })))
+    const w = await board()
+    expect(w.find('[data-test="supervision-tab-exchanges"]').exists()).toBe(false)
+    expect(w.find('[data-test="service-row-STRIPE"]').exists()).toBe(true)
+    await vi.advanceTimersByTimeAsync(5200)
+    expect(drive).toHaveBeenCalled()
+    w.unmount()
+    vi.useRealTimers()
   })
 })

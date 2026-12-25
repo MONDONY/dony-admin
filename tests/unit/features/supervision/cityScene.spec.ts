@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAX_VANS, MAX_VANS_PER_SERVICE, createCity, type City, type CityOptions, type CityRenderer } from '@/features/supervision/lib/cityScene'
 import { CITY_NODES } from '@/features/supervision/lib/cityNodes'
+import { legsOf } from '@/features/supervision/lib/exchangePath'
+import { exchange, step } from './fixtures'
 import { SERVICE_ORDER } from '@/features/supervision/lib/serviceTexts'
 
 const renderer = { setSize: vi.fn(), setPixelRatio: vi.fn(), render: vi.fn(), dispose: vi.fn() }
@@ -49,6 +51,26 @@ describe('createCity', () => {
     expect(city.vanCount()).toBe(MAX_VANS)
     run(city, 40)
     expect(city.vanCount()).toBe(0)
+  })
+
+  it('rejoue le trajet d’un échange jusqu’au bout, s’arrête à l’échec, et allume puis éteint le trajet', () => {
+    const city = build()
+    const legs = legsOf(exchange({ kind: 'MESSAGE_SENT', steps: [step('NOTIFICATIONS')] }))
+    city.travel(legs, 0.2)
+    city.travel([], 0)
+    expect(city.vanCount()).toBe(1)
+    run(city, 6)
+    expect(city.vanCount()).toBe(1)
+    run(city, 40)
+    expect(city.vanCount()).toBe(0)
+    city.travel(legsOf(exchange({ result: 'FAILED', steps: [step('STRIPE', { failures: 1 })] })))
+    run(city, 30)
+    expect(city.vanCount()).toBe(0)
+    city.highlight(legs)
+    city.frame(0.1, 1)
+    city.highlight([])
+    for (let i = 0; i < MAX_VANS + 5; i++) city.travel(legs)
+    expect(city.vanCount()).toBe(MAX_VANS)
   })
 
   it('moins de mouvement demandé : ni camionnette, ni trajet de caméra', () => {

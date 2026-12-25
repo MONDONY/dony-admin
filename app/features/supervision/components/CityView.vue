@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { Home, Minus, Plus, RotateCcw, RotateCw } from 'lucide-vue-next'
 import { useTheme } from '@/composables/useTheme'
 import { CITY_NODES, toneOf, type NodeId, type NodeTone } from '@/features/supervision/lib/cityNodes'
+import type { Leg } from '@/features/supervision/lib/exchangePath'
 import type { City } from '@/features/supervision/lib/cityScene'
 import type { Activity } from '@/features/supervision/composables/useSupervision'
 import type { ServiceState } from '@/features/supervision/types/index'
@@ -94,7 +95,13 @@ function drive(activity: Activity[]) {
   for (const a of activity) city.value?.drive(a.service, a.calls, a.failed)
 }
 function focus(id: NodeId) { city.value?.focus(id) }
-defineExpose({ drive, focus })
+function travel(legs: Leg[], delay = 0) { city.value?.travel(legs, delay) }
+/** Allume un trajet et montre toute la ville : il la traverse souvent d'un bout à l'autre. */
+function highlight(legs: Leg[], show: boolean) {
+  city.value?.highlight(legs)
+  if (show) city.value?.home()
+}
+defineExpose({ drive, focus, travel, highlight })
 
 const LABEL_TONES: Record<NodeTone, string> = {
   ok: 'bg-surface text-text',
@@ -102,7 +109,12 @@ const LABEL_TONES: Record<NodeTone, string> = {
   bad: 'bg-[#C9253D] text-white',
   idle: 'bg-surface text-text-muted',
 }
-const labelClass = (id: NodeId) => (id === props.selected && tones()[id] !== 'bad' ? 'bg-[#0B5FFF] text-white' : LABEL_TONES[tones()[id]])
+function labelClass(id: NodeId) {
+  const tone = tones()[id]
+  if (id === props.selected && tone !== 'bad') return 'bg-[#0B5FFF] text-white'
+  // Sur un téléphone les noms se chevauchent : seuls restent le bâtiment choisi et ceux qui vont mal.
+  return `${LABEL_TONES[tone]}${tone === 'ok' || tone === 'idle' ? ' max-sm:hidden' : ''}`
+}
 
 const TOOLS = [
   { label: 'Rapprocher', icon: Plus, run: () => city.value?.zoom(0.78) },
