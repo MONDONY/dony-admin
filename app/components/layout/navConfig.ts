@@ -2,7 +2,7 @@ import {
   LayoutDashboard, Users, UserX, CreditCard, Package, AlertTriangle,
   Bell, MessageSquare, Ticket, ScrollText, Download, Flag, ShieldCheck, Megaphone, Settings,
   LifeBuoy, IdCard, Coins, Sparkles, BadgeCheck, Percent, Gift,
-  UsersRound, Wallet, Landmark, Activity, MessagesSquare, SlidersHorizontal, Clapperboard, ImageIcon,
+  UsersRound, Wallet, Landmark, Activity, MessagesSquare, SlidersHorizontal, Clapperboard, ImageIcon, Radio,
 } from 'lucide-vue-next'
 import type { Component } from 'vue'
 import type { AdminPermission } from '@/stores/auth'
@@ -96,6 +96,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     railLabel: 'Système',
     icon: SlidersHorizontal,
     entries: [
+      { to: '/en-direct', label: 'En direct', permission: 'CONFIG_MANAGE', icon: Radio, shortcut: 'd' },
       { to: '/audit', label: 'Audit', permission: 'AUDIT_VIEW', icon: ScrollText },
       { to: '/exports', label: 'Exports', permission: 'EXPORT_RUN', icon: Download },
       { to: '/parametres', label: 'Paramètres', permission: 'CONFIG_MANAGE', icon: Settings },
