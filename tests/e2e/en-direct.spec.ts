@@ -71,6 +71,7 @@ test('suit un échange en échec, étape par étape', async ({ page }) => {
   await page.locator('[data-test="exchange-row-4"]').click()
   await expect(page.locator('[data-test="exchange-advice"]')).toContainText('Pas de réponse à temps.')
   await expect(page.locator('[data-test="exchange-stage-STRIPE"]')).toContainText('5,0 s')
+  await expect(page.locator('[data-test="city-legend"]')).toContainText('Du serveur aux services')
   await page.locator('[data-test="exchange-close"]').click()
   await expect(page.locator('[data-test="service-sheet"]')).toBeVisible()
 })
