@@ -10,6 +10,8 @@ export interface Leg {
   deduced: boolean
   /** L'échange a échoué au bout de ce tronçon. */
   fails: boolean
+  /** Travail du serveur, une fois la demande arrivée : l'app ne va jamais elle-même à la base. */
+  relay: boolean
 }
 
 /** Une ligne de la fiche : un passage, dans l'ordre. */
@@ -20,9 +22,11 @@ export interface Stage {
   step?: ExchangeStep
 }
 
-const go = (road: string, over: Partial<Leg> = {}): Leg => ({ road, back: false, deduced: false, fails: false, ...over })
+const go = (road: string, over: Partial<Leg> = {}): Leg => ({ road, back: false, deduced: false, fails: false, relay: false, ...over })
 
-const appOf = (e: Exchange): 'SENDER_APP' | 'TRAVELER_APP' => (e.origin === 'TRAVELER_APP' ? 'TRAVELER_APP' : 'SENDER_APP')
+type Phone = 'APP' | 'SENDER_APP' | 'TRAVELER_APP'
+/** Rôle inconnu du serveur : l'app « neutre », jamais un expéditeur supposé. */
+const appOf = (e: Exchange): Phone => (e.origin === 'TRAVELER_APP' || e.origin === 'SENDER_APP' ? e.origin : 'APP')
 const isMessage = (e: Exchange) => e.kind === 'MESSAGE_SENT'
 const PROVIDERS: readonly string[] = ['STRIPE', 'MOBILE_MONEY', 'IDENTITY']
 
@@ -48,7 +52,8 @@ function reachesPhone(e: Exchange): boolean {
   return isMessage(e) && e.origin !== 'SERVER'
     && e.steps.some(s => s.service === 'NOTIFICATIONS' && s.failures === 0)
 }
-const recipientOf = (e: Exchange) => (appOf(e) === 'SENDER_APP' ? 'TRAVELER_APP' : 'SENDER_APP')
+const RECIPIENTS: Readonly<Record<Phone, Phone>> = { APP: 'APP', SENDER_APP: 'TRAVELER_APP', TRAVELER_APP: 'SENDER_APP' }
+const recipientOf = (e: Exchange) => RECIPIENTS[appOf(e)]
 
 /** Trajet de l'échange dans la ville. S'arrête au service qui a fait échouer l'échange. */
 export function legsOf(e: Exchange): Leg[] {
@@ -69,14 +74,14 @@ export function legsOf(e: Exchange): Leg[] {
   for (const [i, { service, step }] of passed.entries()) {
     const road = `SERVER>${service}`
     const failed = !!step?.failures
-    legs.push(go(road, { fails: failed }))
+    legs.push(go(road, { fails: failed, relay: true }))
     // Échec du dernier service, ou de l'échange entier : rien ne se passe après.
     if (failed && (e.result === 'FAILED' || i === passed.length - 1)) return legs
     if (service === 'NOTIFICATIONS' && reachesPhone(e)) {
-      legs.push(go(`NOTIFICATIONS>${recipientOf(e)}`, { deduced: true }))
+      legs.push(go(`NOTIFICATIONS>${recipientOf(e)}`, { deduced: true, relay: true }))
       return legs
     }
-    legs.push(go(road, { back: true }))
+    legs.push(go(road, { back: true, relay: true }))
   }
   if (e.result === 'FAILED') {
     // Aucun service en cause : c'est le serveur lui-même qui a échoué.

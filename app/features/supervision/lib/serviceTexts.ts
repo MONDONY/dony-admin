@@ -88,6 +88,7 @@ export const NODE_TEXTS: Readonly<Record<NodeId, NodeText>> = {
     name: 'Autres services', role: 'Telegram pour les alertes, la BCE pour les taux de change, PostHog pour les fonctions en essai.',
     impact: 'Rien de visible tout de suite : une alerte ou un taux de change peut manquer.', check: 'Le code de l’erreur, puis Telegram, la BCE ou PostHog.',
   },
+  APP: { name: 'App Yadony', role: 'L’app, quand le serveur ne sait pas si la personne envoie ou transporte un colis : ouvrir un écran, se connecter. Son état n’est pas mesuré ici.' },
   SENDER_APP: { name: 'App de l’expéditeur', role: 'L’app Yadony de la personne qui envoie un colis. Son état n’est pas mesuré ici.' },
   TRAVELER_APP: { name: 'App du voyageur', role: 'L’app Yadony de la personne qui transporte le colis. Son état n’est pas mesuré ici.' },
   WEB: { name: 'Site et admin', role: 'Les pages web, dont cette console. Leur état n’est pas mesuré ici.' },

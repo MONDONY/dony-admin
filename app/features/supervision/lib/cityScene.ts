@@ -38,6 +38,7 @@ const PLATE: Record<'day' | 'night', Record<NodeTone, number>> = {
 }
 const BLUE = 0x0b5fff
 const PALE = 0x8ea9e8
+const PALE_GOLD = 0xf7d998
 const BLUE_DEEP = 0x083cab
 const INK = 0x041d54
 const TERRA = 0xd96a3a
@@ -70,6 +71,9 @@ interface Van {
   group: THREE.Group
   body: THREE.MeshLambertMaterial
   legs: VanLeg[]
+  /** Camionnette du serveur, qui part quand celle-ci est arrivée. */
+  relay: VanLeg[]
+  scale: number
   leg: number
   progress: number
   delay: number
@@ -255,7 +259,7 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
   const at = (id: NodeId) => buildings[id].group
   const working = (id: NodeId) => buildings[id].tone !== 'bad'
 
-  function phone(id: 'SENDER_APP' | 'TRAVELER_APP', title: string, rows: string[]) {
+  function phone(id: 'APP' | 'SENDER_APP' | 'TRAVELER_APP', title: string, rows: string[]) {
     const g = at(id)
     slab(g, 5, 2.6, 0.4, 0.7, BLUE, 0, FLOOR, -0.1)
     const s = new THREE.Group()
@@ -280,6 +284,7 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
     })
     sticker(s, 3.36, 6.6, screen, 0, 4, 0.24)
   }
+  phone('APP', 'Yadony', ['Accueil', 'Recherche', 'Messages'])
   phone('SENDER_APP', 'Paris vers Dakar', ['Trajets', 'Mes colis', 'Messages'])
   phone('TRAVELER_APP', 'Mes trajets', ['Demandes', 'Colis à remettre', 'Messages'])
 
@@ -640,7 +645,7 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
   /* ---- arbres ---- */
   {
     const spots = [
-      [-33, 20], [-20, 21], [-22, 5], [-22, -5], [-40, 0], [-40, 6], [-40, -9], [-33, -21], [-20, -21], [-16, -5], [-3, -21], 
+      [-33, 20], [-20, 21], [-22, 5], [-22, -5], [-40, 0], [-40, 6], [-40, -9], [-33, -20], [-14, -21], [-16, -5], [-3, -21], 
       [27, -13], [27, -21], [40, -12], [40, -20], [27.5, -4], [27.5, 4], [40, 3], [40, -4], [27, 13], [27, 20], [41, 12], [41, 20],
       [13, 13], [13, 21], [6, -36], [19, -35], [33, -31], [-10, -31], [41, -24], [55, -10], [55, 8], [41, 22], [55, 20], [-16, 22], [-14, 12.6], [-42, 14], [-21, 13.8], [-21, -14],
     ] as const
@@ -666,7 +671,7 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
   const vans: Van[] = []
   const wheelGeometry = new THREE.CylinderGeometry(0.21, 0.21, 0.14, 14).rotateZ(Math.PI / 2)
 
-  function addVan(legs: VanLeg[], delay: number, scale = 1.15) {
+  function addVan(legs: VanLeg[], delay: number, scale = 1.15, relay: VanLeg[] = []) {
     const group = new THREE.Group()
     const body = new THREE.MeshLambertMaterial({ color: legs[0]!.color, transparent: true })
     box(group, 1.02, 0.98, 1.45, body, 0, 0.3, -0.32)
@@ -677,7 +682,7 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
     group.scale.setScalar(scale)
     group.visible = false
     scene.add(group)
-    vans.push({ group, body, legs, leg: 0, progress: 0, delay, hold: 0 })
+    vans.push({ group, body, legs, relay, scale, leg: 0, progress: 0, delay, hold: 0 })
   }
 
   /** Dessine les appels d'une lecture, étalés sur `spreadSeconds` pour ne pas partir en paquet. */
@@ -685,9 +690,10 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
     if (!options.motion) return
     const count = Math.min(calls, MAX_VANS_PER_SERVICE, Math.max(0, MAX_VANS - vans.length))
     const road = paths[roadOf(service)]!
+    const color = roadOf(service).startsWith('SERVER>') ? GOLD : BLUE
     const legs: VanLeg[] = [
-      { path: road.out, color: BLUE, ghost: false, fails: failed, bell: false },
-      { path: road.back, color: failed ? RED : 0xffffff, ghost: false, fails: false, bell: service === 'NOTIFICATIONS' && !failed },
+      { path: road.out, color, ghost: false, fails: failed, bell: false },
+      { path: road.back, color: failed ? RED : color, ghost: false, fails: false, bell: service === 'NOTIFICATIONS' && !failed },
     ]
     for (let i = 0; i < count; i++) addVan(legs, failed ? 0 : (i + Math.random()) * spreadSeconds / count)
   }
@@ -695,21 +701,25 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
   const roadPath = (leg: Leg) => paths[leg.road]![leg.back ? 'back' : 'out']
 
   /**
-   * Une camionnette refait le trajet d'un échange. Elle s'arrête, en rouge, là où il a échoué.
+   * L'échange, en deux camionnettes : la bleue apporte la demande et s'arrête au serveur ; la jaune en
+   * repart vers la base et les services. L'une ou l'autre s'arrête, en rouge, là où il a échoué.
    * `discreet` : lecture d'écran, plus petite et plus pâle, pour que les actions ressortent.
    */
   function travel(legs: Leg[], delay = 0, discreet = false) {
     if (!options.motion || !legs.length || vans.length >= MAX_VANS) return
-    addVan(legs.map(l => ({
-      path: roadPath(l), color: l.back ? 0xffffff : discreet ? PALE : BLUE, ghost: l.deduced, fails: l.fails,
+    const [request, relay] = [false, true].map(side => legs.filter(l => l.relay === side).map((l): VanLeg => ({
+      path: roadPath(l), color: side ? (discreet ? PALE_GOLD : GOLD) : (discreet ? PALE : BLUE), ghost: l.deduced, fails: l.fails,
       bell: l.road.startsWith('NOTIFICATIONS>') || (l.back && l.road === 'SERVER>NOTIFICATIONS'),
-    })), delay, discreet ? 0.8 : undefined)
+    })))
+    // Chaque échange commence par une demande qui arrive au serveur : la jaune ne part jamais seule.
+    addVan(request!, delay, discreet ? 0.8 : undefined, relay)
   }
 
   /* ---- trajet allumé de l'échange choisi ---- */
   const trail = new THREE.Group()
   const trailMaterials = {
     blue: new THREE.MeshBasicMaterial({ color: BLUE, side: THREE.DoubleSide }),
+    gold: new THREE.MeshBasicMaterial({ color: GOLD, side: THREE.DoubleSide }),
     red: new THREE.MeshBasicMaterial({ color: RED, side: THREE.DoubleSide }),
   }
   scene.add(trail)
@@ -734,7 +744,7 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
       trail.remove(m)
       m.geometry.dispose()
     }
-    for (const l of legs) trail.add(new THREE.Mesh(ribbon(roadPath(l), l.deduced), l.fails ? trailMaterials.red : trailMaterials.blue))
+    for (const l of legs) trail.add(new THREE.Mesh(ribbon(roadPath(l), l.deduced), trailMaterials[l.fails ? 'red' : l.relay ? 'gold' : 'blue']))
   }
 
   function clear() {
@@ -765,6 +775,7 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
         scene.remove(v.group)
         v.body.dispose()
         vans.splice(i, 1)
+        if (v.relay.length) addVan(v.relay, 0, v.scale)
         continue
       }
       if (v.progress >= 1) {
