@@ -52,6 +52,8 @@ const SPEED = 10
 /** Au-delà, les camionnettes se chevauchent et ne disent rien de plus. */
 export const MAX_VANS_PER_SERVICE = 4
 export const MAX_VANS = 28
+/** Milieu de la ville : la rangée du fond et la colonne de droite la décalent. */
+const HOME_CENTER = new THREE.Vector3(4.5, 0, -6)
 const HOME_DIRECTION = new THREE.Vector3(0.3, 0.84, 1).normalize()
 
 interface VanLeg {
@@ -112,7 +114,7 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
   sun.shadow.mapSize.setScalar(small ? 1024 : 2048)
   sun.shadow.bias = -0.0006
   sun.shadow.normalBias = 0.05
-  Object.assign(sun.shadow.camera, { left: -52, right: 52, top: 42, bottom: -42, near: 5, far: 150 })
+  Object.assign(sun.shadow.camera, { left: -60, right: 62, top: 56, bottom: -46, near: 5, far: 170 })
   scene.add(ambient, sun, sun.target)
 
   /* ---- formes de base ---- */
@@ -528,6 +530,83 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
     sticker(g, 1.9, 1.23, envelope, 0.8, FLOOR + 1.3, 1.34)
   }
 
+  {
+    // Twilio : une bulle de message sur son immeuble.
+    const g = at('SMS')
+    box(g, 5.4, 2.2, 3.4, 'wall', 0, FLOOR, -0.4)
+    box(g, 5.7, 0.3, 3.7, BLUE, 0, FLOOR + 2.2, -0.4)
+    box(g, 1.1, 1.6, 0.14, BLUE_DEEP, -1.6, FLOOR, 1.32)
+    box(g, 1.8, 0.9, 0.12, 0x9cc0ff, 1, FLOOR + 0.8, 1.32)
+    place(extrude(rounded(4.4, 2.3, 0.7), 0.5, BLUE), 0, FLOOR + 4.3, -0.6, g)
+    prism(g, [[-0.6, 0], [0.5, 0], [-0.7, -0.9]], 0.5, BLUE, -0.9, FLOOR + 3.2, -0.6)
+    for (const x of [-1.2, 0, 1.2]) place(new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), paint(0xffffff)), x, FLOOR + 4.3, -0.08, g, false)
+  }
+
+  {
+    // Assistant : une tête de robot, antenne comprise.
+    const g = at('ASSISTANT')
+    box(g, 4.6, 0.8, 3.6, BLUE_DEEP, 0, FLOOR, 0)
+    place(extrude(rounded(4, 3.2, 0.7), 2.6, 'wall'), 0, FLOOR + 2.6, -1.3, g)
+    place(extrude(rounded(3.2, 1.8, 0.5), 0.14, INK), 0, FLOOR + 2.7, 1.3, g, false)
+    for (const x of [-0.75, 0.75]) place(new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), new THREE.MeshBasicMaterial({ color: 0x7fd4ff })), x, FLOOR + 2.8, 1.45, g, false)
+    for (const x of [-2.2, 2.2]) box(g, 0.4, 1.2, 1.2, BLUE, x, FLOOR + 2, 0)
+    cylinder(g, 0.1, 0.1, 1, INK, 0, FLOOR + 4.2, 0, 10)
+    place(new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), paint(TERRA)), 0, FLOOR + 5.4, 0, g)
+  }
+
+  {
+    // Petits services réunis : trois kiosques.
+    const g = at('OTHER')
+    for (const [x, c] of [[-2.7, BLUE], [0, TERRA], [2.7, BLUE_DEEP]] as const) {
+      box(g, 2, 1.9, 2.2, 'wall', x, FLOOR, -0.2)
+      prism(g, [[-1.25, 0], [1.25, 0], [0, 1]], 2.6, c, x, FLOOR + 1.9, -1.5)
+      box(g, 0.8, 1.2, 0.12, c, x, FLOOR, 0.92)
+    }
+  }
+
+  {
+    // Vols : une tour de contrôle et son avion.
+    const g = at('FLIGHTS')
+    cylinder(g, 0.7, 1, 3.4, 'wall', -1.6, FLOOR, -1, 20)
+    cylinder(g, 1.6, 1.1, 1.1, 0x3d72ff, -1.6, FLOOR + 3.4, -1, 8)
+    cylinder(g, 1.8, 1.8, 0.25, BLUE_DEEP, -1.6, FLOOR + 4.5, -1, 8)
+    const plane = new THREE.Group()
+    plane.position.set(1.2, FLOOR + 1.1, 0.8)
+    plane.rotation.y = -0.6
+    g.add(plane)
+    const body = place(new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 2.4, 8, 16), paint(0xffffff)), 0, 0, 0, plane)
+    body.rotation.x = Math.PI / 2
+    box(plane, 3.6, 0.1, 0.7, BLUE, 0, -0.1, 0)
+    box(plane, 1.3, 0.08, 0.4, BLUE, 0, 0.1, -1.3)
+    box(plane, 0.1, 0.8, 0.5, TERRA, 0, 0.2, -1.35)
+  }
+
+  {
+    // Adresses : un repère planté sur un plan de rues.
+    const g = at('ADDRESSES')
+    slab(g, 5.4, 5, 0.3, 0.4, 'wall', 0, FLOOR, 0)
+    for (const x of [-1.2, 1.5]) box(g, 0.4, 0.06, 4.8, 'road', x, FLOOR + 0.3, 0, false)
+    for (const z of [-1.4, 1.2]) box(g, 5.2, 0.06, 0.4, 'road', 0, FLOOR + 0.31, z, false)
+    const tip = cylinder(g, 1.15, 0.02, 2.2, TERRA, 0.2, FLOOR + 0.4, -0.2, 28)
+    tip.castShadow = true
+    place(new THREE.Mesh(new THREE.SphereGeometry(1.25, 28, 20), paint(TERRA)), 0.2, FLOOR + 3.1, -0.2, g)
+    place(new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 14), paint(0xffffff)), 0.2, FLOOR + 3.3, 0.75, g, false)
+  }
+
+  {
+    // Appels : un combiné posé sur son socle.
+    const g = at('CALLS')
+    box(g, 4.2, 1.6, 3, BLUE_DEEP, 0, FLOOR, 0)
+    for (let i = 0; i < 9; i++) box(g, 0.44, 0.14, 0.4, 'wall', -0.7 + (i % 3) * 0.7, FLOOR + 1.6, -0.3 + Math.floor(i / 3) * 0.6, false)
+    const handset = new THREE.Group()
+    handset.position.set(0, FLOOR + 3.4, -0.9)
+    handset.rotation.z = 0.12
+    g.add(handset)
+    box(handset, 4.4, 0.7, 0.9, BLUE, 0, 0, 0)
+    for (const x of [-1.8, 1.8]) box(handset, 0.95, 1, 1.1, BLUE, x, -0.75, 0)
+    box(g, 0.5, 1.2, 0.5, INK, 0, FLOOR + 1.6, -1)
+  }
+
   let alarm = false
   {
     const g = at('TOWER')
@@ -561,9 +640,9 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
   /* ---- arbres ---- */
   {
     const spots = [
-      [-33, 20], [-20, 21], [-22, 5], [-22, -5], [-40, 0], [-40, 6], [-40, -9], [-33, -21], [-20, -21], [-16, -5], [-3, -21], [12, -13],
-      [12, -20], [27, -13], [27, -21], [40, -12], [40, -20], [27.5, -4], [27.5, 4], [40, 3], [40, -4], [27, 13], [27, 20], [41, 12], [41, 20],
-      [13, 13], [13, 21], [-16, 22], [-14, 12.6], [-42, 14], [-21, 13.8], [-21, -14],
+      [-33, 20], [-20, 21], [-22, 5], [-22, -5], [-40, 0], [-40, 6], [-40, -9], [-33, -21], [-20, -21], [-16, -5], [-3, -21], 
+      [27, -13], [27, -21], [40, -12], [40, -20], [27.5, -4], [27.5, 4], [40, 3], [40, -4], [27, 13], [27, 20], [41, 12], [41, 20],
+      [13, 13], [13, 21], [6, -36], [19, -35], [33, -31], [-10, -31], [41, -24], [55, -10], [55, 8], [41, 22], [55, 20], [-16, 22], [-14, 12.6], [-42, 14], [-21, 13.8], [-21, -14],
     ] as const
     const leaves = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 16, 12), paint('leaf'), spots.length)
     const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.17, 1.4, 8), paint('trunk'), spots.length)
@@ -658,6 +737,13 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
     for (const l of legs) trail.add(new THREE.Mesh(ribbon(roadPath(l), l.deduced), l.fails ? trailMaterials.red : trailMaterials.blue))
   }
 
+  function clear() {
+    for (const v of vans.splice(0)) {
+      scene.remove(v.group)
+      v.body.dispose()
+    }
+  }
+
   function moveVans(dt: number) {
     for (let i = vans.length - 1; i >= 0; i--) {
       const v = vans[i]!
@@ -718,7 +804,7 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
   let height = 1
   function fitDistance() {
     const k = Math.tan(camera.fov * Math.PI / 360)
-    return Math.max(47 / (k * width / height), 28 / k)
+    return Math.max(51 / (k * width / height), 37 / k)
   }
   function fly(target: THREE.Vector3, direction: THREE.Vector3, distance: number, instant = false) {
     goal = { target: target.clone(), position: target.clone().addScaledVector(direction, distance) }
@@ -729,7 +815,7 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
   }
   const direction = () => camera.position.clone().sub(controls.target).normalize()
   const distance = () => camera.position.distanceTo(controls.target)
-  const home = (instant = false) => fly(new THREE.Vector3(0, 0, 0), HOME_DIRECTION, fitDistance(), instant)
+  const home = (instant = false) => fly(HOME_CENTER, HOME_DIRECTION, fitDistance(), instant)
   function focus(id: NodeId) {
     touched = true
     fly(buildings[id].group.position.clone().setY(2), HOME_DIRECTION, Math.min(fitDistance(), 52))
@@ -847,7 +933,7 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
   setDark(options.dark)
   home(true)
   return {
-    frame, resize, setTones, setAlarm, setSelected, setDark, drive, travel, highlight, screenOf, home, focus, zoom, turn, dispose,
+    frame, resize, setTones, setAlarm, setSelected, setDark, drive, travel, highlight, clear, screenOf, home, focus, zoom, turn, dispose,
     vanCount: () => vans.length,
   }
 }

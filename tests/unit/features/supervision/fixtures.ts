@@ -1,4 +1,4 @@
-import type { Exchange, ExchangeStep, ExchangesPage, ServiceError, ServiceHealth, ServiceId, SupervisionSnapshot } from '@/features/supervision/types/index'
+import type { Exchange, ExchangeStep, ExchangesPage, HistoryPage, ServiceError, ServiceHealth, ServiceId, ServiceUsage, SupervisionSnapshot, UsagePage } from '@/features/supervision/types/index'
 import { SERVICE_ORDER } from '@/features/supervision/lib/serviceTexts'
 
 export const STARTED_AT = '2026-12-25T08:00:00Z'
@@ -31,3 +31,9 @@ export const exchange = (over: Partial<Exchange> = {}): Exchange => ({
 })
 
 export const page = (exchanges: Exchange[] = [], revision = 1, startedAt = STARTED_AT): ExchangesPage => ({ startedAt, revision, exchanges })
+
+export const usage = (service: ServiceId, over: Partial<ServiceUsage> = {}): ServiceUsage => ({ service, calls: 12, failures: 0, averageMs: 42, series: [0, 4, 8], ...over })
+export const usagePage = (services: ServiceUsage[] = [], over: Partial<UsagePage> = {}): UsagePage => ({
+  available: true, since: '2026-11-01T00:00:00Z', from: NOW, to: NOW, bucketSeconds: 60, services, ...over,
+})
+export const historyPage = (exchanges: Exchange[] = [], next: string | null = null): HistoryPage => ({ available: true, exchanges, next })

@@ -1,6 +1,7 @@
 export type ServiceId =
   | 'SERVER' | 'DATABASE' | 'STRIPE' | 'MOBILE_MONEY' | 'IDENTITY'
   | 'STORAGE' | 'NOTIFICATIONS' | 'MESSAGING' | 'MESSAGE_FUNCTION' | 'EMAIL'
+  | 'SMS' | 'CALLS' | 'ADDRESSES' | 'FLIGHTS' | 'ASSISTANT' | 'OTHER'
 
 export type ServiceState = 'UP' | 'SLOW' | 'UNSTABLE' | 'DOWN' | 'UNKNOWN' | 'DISABLED'
 
@@ -45,7 +46,7 @@ export type ExchangeKind =
   | 'PARCEL_PHOTO' | 'TRACKING_STEP' | 'DELIVERY_CONFIRMED' | 'RECEPTION_CONFIRMED'
   | 'TRIP_PUBLISHED' | 'TRIP_UPDATED' | 'TRIP_ARRIVED'
   | 'CARD_PAYMENT' | 'MOBILE_MONEY_PAYMENT' | 'WALLET_TOPUP' | 'STRIPE_EVENT' | 'MOBILE_MONEY_EVENT'
-  | 'SIGN_UP' | 'CODE_SENT' | 'IDENTITY_CHECK' | 'IDENTITY_EVENT'
+  | 'SIGN_UP' | 'CODE_SENT' | 'CODE_CHECKED' | 'IDENTITY_CHECK' | 'IDENTITY_EVENT' | 'ASSISTANT_ASKED'
 
 export type ExchangeOrigin =
   | 'APP' | 'SENDER_APP' | 'TRAVELER_APP' | 'WEB' | 'SERVER' | 'STRIPE' | 'MOBILE_MONEY' | 'IDENTITY' | 'OTHER'
@@ -81,3 +82,36 @@ export interface Exchange {
 }
 
 export interface ExchangesPage { startedAt: string; revision: number; exchanges: Exchange[] }
+
+export interface ServiceUsage {
+  service: ServiceId
+  calls: number
+  failures: number
+  /** Null pour la base, comptée en requêtes SQL. */
+  averageMs: number | null
+  /** Appels par tranche de `bucketSeconds`, du début à la fin de la période. */
+  series: number[]
+}
+
+export interface UsagePage {
+  /** Faux tant que le serveur n'a pas préparé son historique. */
+  available: boolean
+  /** Début de l'historique : avant, zéro voudrait dire « on ne sait pas ». */
+  since: string | null
+  from: string
+  to: string
+  bucketSeconds: number
+  services: ServiceUsage[]
+}
+
+export interface HistoryPage { available: boolean; exchanges: Exchange[]; next: string | null }
+
+export interface HistoryQuery {
+  from: Date
+  to: Date
+  service?: ServiceId | null
+  everything?: boolean
+  failed?: boolean
+  oldestFirst?: boolean
+  cursor?: string | null
+}

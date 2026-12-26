@@ -25,12 +25,18 @@ export const CITY_NODES: readonly CityNode[] = [
   { id: 'MESSAGING', label: 'Messages', x: -9, z: 17, w: 8, d: 7, h: 5.4 },
   { id: 'MESSAGE_FUNCTION', label: 'Fonction Firebase', x: 5, z: 17, w: 7, d: 7, h: 6.2 },
   { id: 'NOTIFICATIONS', label: 'Notifications', x: -9, z: -16, w: 7, d: 7, h: 7.6 },
-  { id: 'MOBILE_MONEY', label: 'Mobile Money', x: 5, z: -16, w: 7, d: 7, h: 6 },
-  { id: 'STRIPE', label: 'Cartes', x: 20, z: -16, w: 9, d: 7, h: 6.4 },
-  { id: 'IDENTITY', label: 'Identité', x: 33, z: -16, w: 7, d: 7, h: 5 },
-  { id: 'EMAIL', label: 'E-mails', x: 34, z: 0, w: 7, d: 7, h: 5 },
+  { id: 'MOBILE_MONEY', label: 'pawaPay', x: 5, z: -16, w: 7, d: 7, h: 6 },
+  { id: 'STRIPE', label: 'Stripe', x: 20, z: -16, w: 9, d: 7, h: 6.4 },
+  { id: 'IDENTITY', label: 'Didit', x: 33, z: -16, w: 7, d: 7, h: 5 },
+  { id: 'EMAIL', label: 'Resend', x: 34, z: 0, w: 7, d: 7, h: 5 },
   { id: 'STORAGE', label: 'Photos', x: 20, z: 16, w: 9, d: 7, h: 5.8 },
   { id: 'TOWER', label: 'Erreurs', x: 34, z: 16, w: 7, d: 7, h: 9 },
+  { id: 'SMS', label: 'Twilio', x: -2, z: -31, w: 8, d: 7, h: 6.6 },
+  { id: 'ASSISTANT', label: 'Assistant IA', x: 12, z: -31, w: 7, d: 7, h: 6.6 },
+  { id: 'OTHER', label: 'Autres', x: 26, z: -31, w: 9, d: 7, h: 4.6 },
+  { id: 'FLIGHTS', label: 'Travelpayouts', x: 48, z: -16, w: 7, d: 7, h: 7 },
+  { id: 'ADDRESSES', label: 'Google', x: 48, z: 0, w: 7, d: 7, h: 6.4 },
+  { id: 'CALLS', label: 'Stream', x: 48, z: 16, w: 7, d: 7, h: 5.8 },
 ]
 
 export type Point = readonly [number, number]
@@ -56,6 +62,13 @@ export const CITY_ROADS: Readonly<Record<string, readonly Point[]>> = {
   'SERVER>STORAGE': [...FROM_SERVER_SOUTH, [20, 9], [20, 12.5]],
   'SERVER>EMAIL': [...FROM_SERVER_SOUTH, [34, 9], [34, 3.5]],
   'SERVER>TOWER': [...FROM_SERVER_SOUTH, [34, 9], [34, 12.5]],
+  // Ruelle entre Mobile Money et Stripe, vers la rangée du fond.
+  'SERVER>SMS': [...FROM_SERVER_NORTH, [12, -9], [12, -24], [-2, -24], [-2, -27.5]],
+  'SERVER>ASSISTANT': [...FROM_SERVER_NORTH, [12, -9], [12, -27.5]],
+  'SERVER>OTHER': [...FROM_SERVER_NORTH, [12, -9], [12, -24], [26, -24], [26, -27.5]],
+  'SERVER>FLIGHTS': [...FROM_SERVER_NORTH, [48, -9], [48, -12.5]],
+  'SERVER>ADDRESSES': [...FROM_SERVER_SOUTH, [48, 9], [48, 3.5]],
+  'SERVER>CALLS': [...FROM_SERVER_SOUTH, [48, 9], [48, 12.5]],
   'NOTIFICATIONS>TRAVELER_APP': [[-12.5, -16], [-27, -16], [-27, -13]],
   'NOTIFICATIONS>SENDER_APP': [[-12.5, -16], [-36, -16], [-36, 10], [-30.5, 10]],
 }
