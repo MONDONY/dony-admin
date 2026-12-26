@@ -187,7 +187,7 @@ const selectService = (id: ServiceId) => select(id, true)
       <p class="font-display text-lg font-extrabold tabular-nums" :class="!period && troubled > 0 && 'text-danger'" data-test="supervision-summary" role="status">{{ period ? pastSummary : summary }}</p>
       <p v-if="period" data-test="past-total" class="text-sm tabular-nums text-text-muted">{{ pastTotal }}</p>
       <p v-else class="text-sm tabular-nums text-text-muted">
-        <template v-if="lastReadAt">Lu à {{ formatTime(lastReadAt.toISOString()) }}. </template><span v-if="activity" data-test="supervision-activity">{{ `${activity} ` }}</span><template v-if="!compact">{{ supported ? 'Une camionnette est un échange réel ; les plus pâles sont des lectures d’écran.' : 'Une camionnette est un appel réel ; seules quelques-unes sont dessinées.' }}</template>
+        <template v-if="lastReadAt">Lu à {{ formatTime(lastReadAt.toISOString()) }}. </template><span v-if="activity" data-test="supervision-activity">{{ `${activity} ` }}</span><template v-if="!compact">{{ supported ? 'Chaque demande de l’app est réelle ; les camionnettes les plus pâles sont des lectures d’écran.' : 'Une camionnette est un appel réel ; seules quelques-unes sont dessinées.' }}</template>
       </p>
     </div>
     <PeriodBar v-if="history.supported.value" v-model="period" />

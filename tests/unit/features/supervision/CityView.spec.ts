@@ -36,6 +36,7 @@ describe('CityView', () => {
     expect(city.setTones).toHaveBeenLastCalledWith(expect.objectContaining({ STRIPE: 'bad', EMAIL: 'warn', SERVER: 'ok', IDENTITY: 'idle', TOWER: 'warn' }))
     frame!(performance.now() + 16)
     expect(city.frame).toHaveBeenCalled()
+    expect(w.get('[data-test="city-legend"]').text()).toContain('Vers le serveur')
     expect((w.get('[data-test="city-label-STRIPE"]').element as HTMLElement).style.transform).toContain('translate(10.0px, 20.0px)')
     expect(w.get('[data-test="city-label-STRIPE"]').classes()).toContain('text-white')
 
@@ -58,7 +59,7 @@ describe('CityView', () => {
     exposed.focus('EMAIL')
     expect(city.drive).toHaveBeenCalledWith('EMAIL', 2, false)
     expect(city.focus).toHaveBeenCalledWith('EMAIL')
-    const leg = { road: 'SERVER>EMAIL', back: false, deduced: false, fails: false }
+    const leg = { road: 'SERVER>EMAIL', back: false, deduced: false, fails: false, relay: true }
     exposed.travel([leg])
     expect(city.travel).toHaveBeenCalledWith([leg], 0, false)
     exposed.clear()
