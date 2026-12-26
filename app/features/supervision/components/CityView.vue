@@ -95,7 +95,7 @@ function drive(activity: Activity[]) {
   for (const a of activity) city.value?.drive(a.service, a.calls, a.failed)
 }
 function focus(id: NodeId) { city.value?.focus(id) }
-function travel(legs: Leg[], delay = 0) { city.value?.travel(legs, delay) }
+function travel(legs: Leg[], delay = 0, discreet = false) { city.value?.travel(legs, delay, discreet) }
 /** Allume un trajet et montre toute la ville : il la traverse souvent d'un bout à l'autre. */
 function highlight(legs: Leg[], show: boolean) {
   city.value?.highlight(legs)

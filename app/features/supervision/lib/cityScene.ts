@@ -37,6 +37,7 @@ const PLATE: Record<'day' | 'night', Record<NodeTone, number>> = {
   night: { ok: 0x1d2f60, warn: 0x6b4d12, bad: 0x7a1c2c, idle: 0x2b3142 },
 }
 const BLUE = 0x0b5fff
+const PALE = 0x8ea9e8
 const BLUE_DEEP = 0x083cab
 const INK = 0x041d54
 const TERRA = 0xd96a3a
@@ -586,7 +587,7 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
   const vans: Van[] = []
   const wheelGeometry = new THREE.CylinderGeometry(0.21, 0.21, 0.14, 14).rotateZ(Math.PI / 2)
 
-  function addVan(legs: VanLeg[], delay: number) {
+  function addVan(legs: VanLeg[], delay: number, scale = 1.15) {
     const group = new THREE.Group()
     const body = new THREE.MeshLambertMaterial({ color: legs[0]!.color, transparent: true })
     box(group, 1.02, 0.98, 1.45, body, 0, 0.3, -0.32)
@@ -594,7 +595,7 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
     box(group, 0.9, 0.34, 0.1, INK, 0, 0.62, 1.16, false)
     box(group, 1.06, 0.14, 2.3, INK, 0, 0.2, 0.05)
     for (const x of [-0.5, 0.5]) for (const z of [-0.6, 0.8]) place(new THREE.Mesh(wheelGeometry, paint(0x14130f)), x, 0.21, z, group, false)
-    group.scale.setScalar(1.15)
+    group.scale.setScalar(scale)
     group.visible = false
     scene.add(group)
     vans.push({ group, body, legs, leg: 0, progress: 0, delay, hold: 0 })
@@ -614,13 +615,16 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
 
   const roadPath = (leg: Leg) => paths[leg.road]![leg.back ? 'back' : 'out']
 
-  /** Une camionnette refait le trajet d'un échange. Elle s'arrête, en rouge, là où il a échoué. */
-  function travel(legs: Leg[], delay = 0) {
+  /**
+   * Une camionnette refait le trajet d'un échange. Elle s'arrête, en rouge, là où il a échoué.
+   * `discreet` : lecture d'écran, plus petite et plus pâle, pour que les actions ressortent.
+   */
+  function travel(legs: Leg[], delay = 0, discreet = false) {
     if (!options.motion || !legs.length || vans.length >= MAX_VANS) return
     addVan(legs.map(l => ({
-      path: roadPath(l), color: l.back ? 0xffffff : BLUE, ghost: l.deduced, fails: l.fails,
+      path: roadPath(l), color: l.back ? 0xffffff : discreet ? PALE : BLUE, ghost: l.deduced, fails: l.fails,
       bell: l.road.startsWith('NOTIFICATIONS>') || (l.back && l.road === 'SERVER>NOTIFICATIONS'),
-    })), delay)
+    })), delay, discreet ? 0.8 : undefined)
   }
 
   /* ---- trajet allumé de l'échange choisi ---- */

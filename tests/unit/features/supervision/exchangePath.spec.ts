@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { legsOf, stagesOf } from '@/features/supervision/lib/exchangePath'
 import { CITY_ROADS } from '@/features/supervision/lib/cityNodes'
-import { exchangeName } from '@/features/supervision/lib/exchangeTexts'
+import { activityLabel, exchangeName, isAction } from '@/features/supervision/lib/exchangeTexts'
 import type { Exchange, ExchangeOrigin } from '@/features/supervision/types/index'
 import { exchange, step } from './fixtures'
 
@@ -75,6 +75,22 @@ describe('trajet d’un échange', () => {
     }
     expect(stages(exchange({ origin: 'WEB' }))[0]).toBe('WEB')
     expect(stages(exchange({ origin: 'STRIPE' }))[0]).toBe('STRIPE')
+  })
+
+  it('activité : en cours, calme depuis des minutes ou des heures, ou rien encore', () => {
+    const at = '2026-12-25T14:00:00Z'
+    expect(activityLabel(at, '2026-12-25T14:00:30Z')).toBe('Activité en cours.')
+    expect(activityLabel(at, '2026-12-25T14:04:59Z')).toBe('Calme : dernière activité il y a\u00A04\u00A0min.')
+    expect(activityLabel(at, '2026-12-25T16:30:00Z')).toBe('Calme : dernière activité il y a\u00A02\u00A0h.')
+    expect(activityLabel(null, at)).toContain('aucune activité')
+  })
+
+  it('une lecture n’est une action que si quelque chose a échoué', () => {
+    const read = { kind: null } as const
+    expect(isAction(exchange())).toBe(true)
+    expect(isAction(exchange(read))).toBe(false)
+    expect(isAction(exchange({ ...read, result: 'REFUSED' }))).toBe(false)
+    expect(isAction(exchange({ ...read, result: 'INCOMPLETE' }))).toBe(true)
   })
 
   it('noms : action connue, sinon la route', () => {
