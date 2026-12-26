@@ -118,6 +118,12 @@ function labelClass(id: NodeId) {
   return `${LABEL_TONES[tone]}${tone === 'ok' || tone === 'idle' ? ' max-sm:hidden' : ''}`
 }
 
+/** Mêmes couleurs que les camionnettes de la ville. */
+const LEGEND = [
+  { label: 'Vers le serveur', dot: 'bg-[#0B5FFF]' },
+  { label: 'Du serveur aux services', dot: 'bg-[#F5B52E]' },
+]
+
 const TOOLS = [
   { label: 'Rapprocher', icon: Plus, run: () => city.value?.zoom(0.78) },
   { label: 'Éloigner', icon: Minus, run: () => city.value?.zoom(1.28) },
@@ -144,6 +150,9 @@ const TOOLS = [
     <p v-if="status === 'failed'" data-test="city-failed" class="absolute inset-0 grid place-items-center p-6 text-center text-sm font-semibold text-text-muted">
       La vue 3D ne peut pas s’afficher sur cet appareil. La liste des services reste à jour.
     </p>
+    <ul v-if="status === 'ready'" data-test="city-legend" aria-label="Couleur des camionnettes" class="pointer-events-none absolute bottom-3 left-3 flex flex-wrap gap-x-4 gap-y-1 rounded-btn bg-surface px-3 py-2 text-xs font-semibold shadow-md">
+      <li v-for="l in LEGEND" :key="l.label" class="flex items-center gap-1.5 whitespace-nowrap"><span class="h-2.5 w-2.5 rounded-full" :class="l.dot" aria-hidden="true" />{{ l.label }}</li>
+    </ul>
     <div v-if="status === 'ready'" class="absolute right-3 top-3 flex gap-1 rounded-btn bg-surface p-1 shadow-md">
       <button
         v-for="t in TOOLS" :key="t.label" type="button" :aria-label="t.label" :title="t.label"

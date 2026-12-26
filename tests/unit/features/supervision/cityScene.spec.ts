@@ -79,6 +79,20 @@ describe('createCity', () => {
     expect(city.vanCount()).toBe(MAX_VANS)
   })
 
+  it('relais : la camionnette de l’app disparaît au serveur, une autre prend la suite', () => {
+    const city = build()
+    city.travel(legsOf(exchange({ origin: 'APP', kind: null, sqlCount: 3 })), 0, true)
+    // Après 2,7 s la demande est arrivée au serveur : il ne reste que la camionnette du serveur.
+    run(city, 2.7)
+    expect(city.vanCount()).toBe(1)
+    run(city, 5)
+    expect(city.vanCount()).toBe(0)
+    // Échec avant le relais : rien ne repart du serveur.
+    city.travel(legsOf(exchange({ origin: 'APP', result: 'FAILED', sqlCount: 3 })))
+    run(city, 6)
+    expect(city.vanCount()).toBe(0)
+  })
+
   it('vider les routes : plus une camionnette, et la ville reste utilisable', () => {
     const city = build()
     city.drive('STRIPE', 2, false)

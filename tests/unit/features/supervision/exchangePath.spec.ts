@@ -16,6 +16,31 @@ describe('trajet d’un échange', () => {
     expect(stages(e)).toEqual(['SENDER_APP', 'SERVER', 'DATABASE', 'STRIPE'])
   })
 
+  it('l’app s’arrête au serveur ; lui seul va à la base et aux services', () => {
+    const cases = [
+      exchange({ origin: 'APP', kind: null, sqlCount: 4, steps: [step('STRIPE')] }),
+      exchange({ origin: 'TRAVELER_APP', kind: 'MESSAGE_SENT', sqlCount: 1, steps: [step('NOTIFICATIONS')] }),
+      exchange({ origin: 'STRIPE', kind: 'STRIPE_EVENT', sqlCount: 2 }),
+    ]
+    for (const e of cases) {
+      const legs = legsOf(e)
+      const relay = legs.findIndex(l => l.relay)
+      expect(relay).toBeGreaterThan(0)
+      expect(legs.slice(relay).every(l => l.relay)).toBe(true)
+      expect(legs[relay]!.road).toBe('SERVER>DATABASE')
+      expect(legs.slice(0, relay).some(l => l.road === 'SERVER>DATABASE')).toBe(false)
+    }
+  })
+
+  it('rôle inconnu : part de « App Yadony », jamais d’un expéditeur supposé', () => {
+    const read = exchange({ origin: 'APP', kind: null, method: 'GET', route: '/auth/me', sqlCount: 3 })
+    expect(route(read)[0]).toBe('APP>ENTRANCE')
+    expect(stages(read)).toEqual(['APP', 'SERVER', 'DATABASE'])
+    const message = exchange({ origin: 'APP', kind: 'MESSAGE_SENT', steps: [step('NOTIFICATIONS')] })
+    expect(route(message)[0]).toBe('APP>MESSAGING?')
+    expect(route(message).at(-1)).toBe('NOTIFICATIONS>APP?')
+  })
+
   it('message du voyageur : début et arrivée déduits, vers le téléphone de l’autre', () => {
     const e = exchange({ kind: 'MESSAGE_SENT', origin: 'TRAVELER_APP', steps: [step('NOTIFICATIONS')] })
     expect(route(e)).toEqual([

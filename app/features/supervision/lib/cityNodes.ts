@@ -1,7 +1,7 @@
 import type { ServiceId, ServiceState } from '@/features/supervision/types/index'
 
 /** Bâtiments de la ville : les services mesurés, plus l'entrée, les apps et la tour des erreurs. */
-export type NodeId = ServiceId | 'ENTRANCE' | 'SENDER_APP' | 'TRAVELER_APP' | 'WEB' | 'TOWER'
+export type NodeId = ServiceId | 'ENTRANCE' | 'APP' | 'SENDER_APP' | 'TRAVELER_APP' | 'WEB' | 'TOWER'
 
 export interface CityNode {
   id: NodeId
@@ -18,7 +18,9 @@ export interface CityNode {
 export const CITY_NODES: readonly CityNode[] = [
   { id: 'SENDER_APP', label: 'App expéditeur', x: -27, z: 10, w: 7, d: 6, h: 8.2 },
   { id: 'TRAVELER_APP', label: 'App voyageur', x: -27, z: -10, w: 7, d: 6, h: 8.2 },
-  { id: 'WEB', label: 'Site et admin', x: -29, z: 0, w: 7, d: 6, h: 5.6 },
+  // Au centre des trois : presque toutes les demandes sont des lectures d'écran, sans rôle connu.
+  { id: 'APP', label: 'App Yadony', x: -23.5, z: 0, w: 7, d: 6, h: 8.2 },
+  { id: 'WEB', label: 'Site et admin', x: -27, z: -23, w: 7, d: 6, h: 5.6 },
   { id: 'ENTRANCE', label: 'Entrée', x: -11, z: 0, w: 4, d: 6, h: 5 },
   { id: 'SERVER', label: 'Serveur', x: 3, z: 0, w: 13, d: 10, h: 7.2 },
   { id: 'DATABASE', label: 'Base de données', x: 20, z: 0, w: 8, d: 8, h: 6 },
@@ -48,11 +50,13 @@ const FROM_SERVER_SOUTH: readonly Point[] = [[8.2, 5], [8.2, 9]]
 export const CITY_ROADS: Readonly<Record<string, readonly Point[]>> = {
   'SENDER_APP>MESSAGING': [[-27, 13], [-27, 17], [-13, 17]],
   'TRAVELER_APP>MESSAGING': [[-23.5, -10], [-18, -10], [-18, 17], [-13, 17]],
+  'APP>MESSAGING': [[-20, 0], [-18, 0], [-18, 17], [-13, 17]],
   'MESSAGING>MESSAGE_FUNCTION': [[-5, 17], [1.5, 17]],
   'MESSAGE_FUNCTION>ENTRANCE': [[5, 13.5], [5, 9], [-11, 9], [-11, 3]],
   'SENDER_APP>ENTRANCE': [[-23.5, 10], [-18, 10], [-18, 0], [-13, 0]],
   'TRAVELER_APP>ENTRANCE': [[-23.5, -10], [-18, -10], [-18, 0], [-13, 0]],
-  'WEB>ENTRANCE': [[-25.5, 0], [-13, 0]],
+  'APP>ENTRANCE': [[-20, 0], [-13, 0]],
+  'WEB>ENTRANCE': [[-23.5, -23], [-18, -23], [-18, 0], [-13, 0]],
   'ENTRANCE>SERVER': [[-9, 0], [-3.5, 0]],
   'SERVER>DATABASE': [[9.5, 0], [16, 0]],
   'SERVER>MOBILE_MONEY': [[5, -5], [5, -12.5]],
@@ -71,6 +75,7 @@ export const CITY_ROADS: Readonly<Record<string, readonly Point[]>> = {
   'SERVER>CALLS': [...FROM_SERVER_SOUTH, [48, 9], [48, 12.5]],
   'NOTIFICATIONS>TRAVELER_APP': [[-12.5, -16], [-27, -16], [-27, -13]],
   'NOTIFICATIONS>SENDER_APP': [[-12.5, -16], [-36, -16], [-36, 10], [-30.5, 10]],
+  'NOTIFICATIONS>APP': [[-12.5, -16], [-36, -16], [-36, 0], [-27, 0]],
 }
 
 /** Route que prennent les appels observés d'un service (aller puis retour). */
