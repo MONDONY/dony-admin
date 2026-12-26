@@ -25,8 +25,10 @@ const KIND_LABELS: Readonly<Record<ExchangeKind, string>> = {
   MOBILE_MONEY_EVENT: 'Réponse de pawaPay',
   SIGN_UP: 'Inscription',
   CODE_SENT: 'Code envoyé',
+  CODE_CHECKED: 'Code vérifié',
   IDENTITY_CHECK: 'Vérification d’identité',
   IDENTITY_EVENT: 'Réponse de Didit',
+  ASSISTANT_ASKED: 'Question à l’assistant',
 }
 
 export const RESULT_LABELS: Readonly<Record<ExchangeResult, string>> = {

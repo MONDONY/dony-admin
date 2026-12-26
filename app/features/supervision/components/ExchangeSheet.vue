@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { RotateCcw, X } from 'lucide-vue-next'
 import ToneBadge from './ToneBadge.vue'
 import { ORIGIN_LABELS, RESULT_HELP, RESULT_LABELS, RESULT_TONES, exchangeName } from '@/features/supervision/lib/exchangeTexts'
-import { NODE_TEXTS, causeOf, formatDuration, formatTime } from '@/features/supervision/lib/serviceTexts'
+import { textOf, causeOf, formatDuration, formatTime } from '@/features/supervision/lib/serviceTexts'
 import { stagesOf, type Stage } from '@/features/supervision/lib/exchangePath'
 import type { Exchange } from '@/features/supervision/types/index'
 
@@ -37,8 +37,8 @@ function detail(s: Stage): string {
     <p class="mt-1 text-sm text-text-muted text-pretty">{{ RESULT_HELP[exchange.result] }}</p>
 
     <div v-if="culprit" data-test="exchange-advice" class="mt-3 rounded-btn bg-surface-elevated p-3 text-sm">
-      <p><b>Où ça casse :</b> {{ NODE_TEXTS[culprit.node].name }}. <template v-if="culprit.step?.code">{{ causeOf({ service: culprit.step.service, code: culprit.step.code }) }}</template></p>
-      <p class="mt-1.5"><b>À vérifier :</b> {{ NODE_TEXTS[culprit.node].check }}</p>
+      <p><b>Où ça casse :</b> {{ textOf(culprit.node).name }}. <template v-if="culprit.step?.code">{{ causeOf({ service: culprit.step.service, code: culprit.step.code }) }}</template></p>
+      <p class="mt-1.5"><b>À vérifier :</b> {{ textOf(culprit.node).check }}</p>
     </div>
 
     <ol class="mt-3">
@@ -48,7 +48,7 @@ function detail(s: Stage): string {
       >
         <span v-if="i < stages.length - 1" class="absolute bottom-0 left-[5px] top-3 border-l-2" :class="s.deduced ? 'border-dashed border-text-subtle' : 'border-primary'" aria-hidden="true" />
         <span class="absolute left-0 top-1 h-3 w-3 rounded-full border-2" :class="s.failed ? 'border-danger bg-danger' : s.deduced ? 'border-text-subtle bg-surface' : 'border-primary bg-primary'" aria-hidden="true" />
-        <span class="min-w-0 flex-1" :class="s.failed ? 'font-bold text-danger' : 'font-semibold'">{{ NODE_TEXTS[s.node].name }}<span v-if="s.step?.deferred" class="font-normal text-text-muted">, après la réponse</span></span>
+        <span class="min-w-0 flex-1" :class="s.failed ? 'font-bold text-danger' : 'font-semibold'">{{ textOf(s.node).name }}<span v-if="s.step?.deferred" class="font-normal text-text-muted">, après la réponse</span></span>
         <span class="whitespace-nowrap text-xs tabular-nums text-text-muted">{{ detail(s) }}</span>
       </li>
     </ol>

@@ -101,7 +101,9 @@ function highlight(legs: Leg[], show: boolean) {
   city.value?.highlight(legs)
   if (show) city.value?.home()
 }
-defineExpose({ drive, focus, travel, highlight })
+/** Vide les routes : le direct et le passé ne se mélangent jamais. */
+function clear() { city.value?.clear() }
+defineExpose({ drive, focus, travel, highlight, clear })
 
 const LABEL_TONES: Record<NodeTone, string> = {
   ok: 'bg-surface text-text',

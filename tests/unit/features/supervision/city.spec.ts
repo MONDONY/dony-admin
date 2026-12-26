@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { CITY_NODES, CITY_ROADS, roadOf, toneOf } from '@/features/supervision/lib/cityNodes'
 import { buildPath, pointOn } from '@/features/supervision/lib/roads'
-import { NODE_TEXTS, SERVICE_ORDER, causeOf, formatDuration, formatTime } from '@/features/supervision/lib/serviceTexts'
+import { NODE_TEXTS, SERVICE_ORDER, causeOf, formatCount, formatDuration, formatMoment, formatTime, textOf } from '@/features/supervision/lib/serviceTexts'
 
 describe('plan de la ville', () => {
   it('chaque service mesuré a un bâtiment, une route et un texte complet', () => {
@@ -58,6 +58,16 @@ describe('textes', () => {
     expect(causeOf({ service: 'STORAGE', code: '502' })).toBe('Le service a répondu par une erreur.')
     expect(causeOf({ service: 'SERVER', code: 'NullPointerException' })).toBe('Erreur interne du serveur.')
     expect(causeOf({ service: 'EMAIL', code: 'WEIRD' })).toBe('Appel refusé par le service.')
+  })
+
+  it('un service ajouté plus tard côté serveur garde son code au lieu de casser la page', () => {
+    expect(textOf('STRIPE').name).toBe('Stripe (cartes)')
+    expect(textOf('FAX' as never)).toEqual({ name: 'FAX', role: 'Service ajouté récemment.' })
+  })
+
+  it('formate nombres et moments', () => {
+    expect(formatCount(12345)).toMatch(/^12\s345$/)
+    expect(formatMoment(new Date(2026, 11, 24, 18, 42))).toBe('24/12 18:42')
   })
 
   it('formate durées et heures', () => {

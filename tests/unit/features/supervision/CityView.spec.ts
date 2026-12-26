@@ -4,7 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 
 const city = {
   frame: vi.fn(), resize: vi.fn(), setTones: vi.fn(), setAlarm: vi.fn(), setSelected: vi.fn(), setDark: vi.fn(),
-  drive: vi.fn(), travel: vi.fn(), highlight: vi.fn(), screenOf: vi.fn(() => ({ x: 10, y: 20, visible: true })), home: vi.fn(), focus: vi.fn(), zoom: vi.fn(), turn: vi.fn(), dispose: vi.fn(),
+  drive: vi.fn(), travel: vi.fn(), highlight: vi.fn(), screenOf: vi.fn(() => ({ x: 10, y: 20, visible: true })), home: vi.fn(), focus: vi.fn(), zoom: vi.fn(), turn: vi.fn(), dispose: vi.fn(), clear: vi.fn(),
 }
 const createCity = vi.fn()
 vi.mock('@/features/supervision/lib/cityScene', () => ({ createCity: (...a: unknown[]) => createCity(...a) }))
@@ -53,7 +53,7 @@ describe('CityView', () => {
     expect(city.zoom).toHaveBeenCalledTimes(2)
     expect(city.turn).toHaveBeenCalledTimes(2)
     expect(city.home).toHaveBeenCalled()
-    const exposed = w.vm as unknown as { drive: (_a: unknown[]) => void; focus: (_id: string) => void; travel: (_l: unknown[]) => void; highlight: (_l: unknown[], _s: boolean) => void }
+    const exposed = w.vm as unknown as { drive: (_a: unknown[]) => void; focus: (_id: string) => void; travel: (_l: unknown[]) => void; highlight: (_l: unknown[], _s: boolean) => void; clear: () => void }
     exposed.drive([{ service: 'EMAIL', calls: 2, failed: false }])
     exposed.focus('EMAIL')
     expect(city.drive).toHaveBeenCalledWith('EMAIL', 2, false)
@@ -61,6 +61,8 @@ describe('CityView', () => {
     const leg = { road: 'SERVER>EMAIL', back: false, deduced: false, fails: false }
     exposed.travel([leg])
     expect(city.travel).toHaveBeenCalledWith([leg], 0, false)
+    exposed.clear()
+    expect(city.clear).toHaveBeenCalledTimes(1)
     city.home.mockClear()
     exposed.highlight([leg], true)
     exposed.highlight([], false)

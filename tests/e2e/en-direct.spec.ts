@@ -86,3 +86,45 @@ test('version mobile : la page tient dans l’écran et déplie un échange', as
   expect(await main.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
   await expect(page.locator('[data-tab="en-direct"]')).toHaveAttribute('aria-current', 'page')
 })
+
+/** Historique simulé : une activité inégale sur la période demandée, pour voir la frise et les barres. */
+async function serveHistory(page: Page) {
+  const CALLS: Record<string, [number, number, number | null]> = {
+    SERVER: [6842, 14, 61], DATABASE: [48120, 0, null], NOTIFICATIONS: [512, 3, 180], STORAGE: [390, 0, 95], MOBILE_MONEY: [64, 5, 1240],
+    STRIPE: [58, 1, 420], EMAIL: [41, 0, 210], ADDRESSES: [37, 0, 160], IDENTITY: [12, 0, 530], SMS: [9, 2, 310], CALLS: [6, 0, 120], ASSISTANT: [4, 0, 2300],
+  }
+  await page.route('**/api/v1/admin/supervision/usage**', (route) => {
+    const q = new URL(route.request().url()).searchParams
+    const services = Object.entries(CALLS).map(([service, [calls, failures, averageMs]]) => ({
+      service, calls, failures, averageMs, series: Array.from({ length: 60 }, (_, i) => Math.round(calls / 60 * (1 + Math.sin(i / 5) * 0.8) * (i % 11 ? 1 : 0.1))),
+    }))
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ available: true, since: '2020-01-01T00:00:00Z', from: q.get('from'), to: q.get('to'), bucketSeconds: 60, services }) })
+  })
+  await page.route('**/api/v1/admin/supervision/history**', (route) => {
+    const q = new URL(route.request().url()).searchParams
+    const from = Date.parse(q.get('from')!)
+    const past = EXCHANGES.map((e, i) => ({ ...e, id: 100 + i, at: new Date(from + 60_000 * (i + 1)).toISOString() }))
+      .concat({ ...exchange(6, { kind: 'CODE_SENT', route: '/auth/sms-otp/send', steps: [step('SMS')] }), id: 106, at: new Date(from + 400_000).toISOString() })
+      .filter(e => !q.get('service') || e.steps.some(s => s.service === q.get('service')))
+      .filter(e => q.get('failed') !== 'true' || ['FAILED', 'INCOMPLETE'].includes(e.result))
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ available: true, exchanges: q.get('oldestFirst') === 'true' ? past : past.reverse(), next: null }) })
+  })
+}
+
+test('période passée : comptages, échanges d’un service, rejeu jusqu’au bout', async ({ page }) => {
+  await open(page, read => ({ status: 200, body: snapshot(read) }))
+  await serveExchanges(page)
+  await serveHistory(page)
+  await page.goto('/en-direct')
+  await page.locator('[data-test="period-1h"]').click()
+  await expect(page.locator('[data-test="past-total"]')).toContainText('demandes reçues par le serveur, 14 échecs.')
+  await page.locator('[data-test="supervision-tab-services"]').click()
+  await page.locator('[data-test="usage-row-SMS"]').click()
+  await page.locator('[data-test="sheet-browse"]').click()
+  await expect(page.locator('[data-test^="exchange-row-"]')).toHaveCount(1)
+  await page.locator('[data-test="replay-toggle"]').click()
+  await expect(page.locator('[data-test="replay-toggle"]')).toHaveText('Pause')
+  await expect(page.locator('[data-test="replay-toggle"]')).toHaveText('Rejouer', { timeout: 15_000 })
+  await page.locator('[data-test="replay-live"]').click()
+  await expect(page.locator('[data-test="supervision-summary"]')).toHaveText('1 service en panne')
+})

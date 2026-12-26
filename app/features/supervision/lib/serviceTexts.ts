@@ -33,15 +33,15 @@ export const NODE_TEXTS: Readonly<Record<NodeId, NodeText>> = {
     impact: 'Rien ne peut être lu ni enregistré.', check: 'L’espace disque et le nombre de connexions ouvertes.',
   },
   STRIPE: {
-    name: 'Cartes (Stripe)', role: 'Il bloque le montant sur la carte, puis paie le voyageur.',
+    name: 'Stripe (cartes)', role: 'Il bloque le montant sur la carte, puis paie le voyageur.',
     impact: 'Les paiements par carte n’aboutissent pas.', check: 'La page d’état de Stripe et la clé secrète.',
   },
   MOBILE_MONEY: {
-    name: 'Mobile Money (pawaPay)', role: 'Il encaisse et reverse en Mobile Money.',
+    name: 'pawaPay (Mobile Money)', role: 'Il encaisse et reverse en Mobile Money.',
     impact: 'Les paiements Mobile Money n’aboutissent pas.', check: 'L’état de pawaPay et le jeton d’accès.',
   },
   IDENTITY: {
-    name: 'Identité (Didit)', role: 'Il contrôle la pièce d’identité et le visage.',
+    name: 'Didit (identité)', role: 'Il contrôle la pièce d’identité et le visage.',
     impact: 'Un nouveau voyageur ne peut pas se faire vérifier.', check: 'Le solde du compte Didit, puis la clé d’accès.',
   },
   STORAGE: {
@@ -61,8 +61,32 @@ export const NODE_TEXTS: Readonly<Record<NodeId, NodeText>> = {
     impact: 'Le message est écrit, mais le destinataire n’est pas prévenu.', check: 'Les journaux de onNewMessage et le secret partagé.',
   },
   EMAIL: {
-    name: 'E-mails (Resend)', role: 'Il envoie les codes de connexion et les e-mails.',
+    name: 'Resend (e-mails)', role: 'Il envoie les codes de connexion et les e-mails.',
     impact: 'Les codes par e-mail n’arrivent pas.', check: 'Le tableau de bord Resend : quota et domaine.',
+  },
+  SMS: {
+    name: 'Twilio (SMS)', role: 'Il envoie et vérifie les codes de connexion par SMS.',
+    impact: 'Les codes par SMS n’arrivent pas : on ne peut pas se connecter avec son numéro.', check: 'Le solde du compte Twilio, puis le jeton d’accès.',
+  },
+  CALLS: {
+    name: 'Stream (appels)', role: 'Il fait passer les appels audio et vidéo.',
+    impact: 'Les appels dans l’app ne se lancent pas.', check: 'La page d’état de Stream et la clé d’accès.',
+  },
+  ADDRESSES: {
+    name: 'Google (adresses)', role: 'Il propose les adresses pendant la saisie.',
+    impact: 'La recherche d’adresse ne propose plus rien.', check: 'La clé Google Places et son quota.',
+  },
+  FLIGHTS: {
+    name: 'Travelpayouts (vols)', role: 'Il donne les prix des vols.',
+    impact: 'Les prix des vols ne s’affichent plus.', check: 'Le jeton Travelpayouts.',
+  },
+  ASSISTANT: {
+    name: 'Assistant IA', role: 'Il répond aux questions et aide à remplir les formulaires.',
+    impact: 'L’assistant ne répond plus.', check: 'Les fournisseurs dans la page Assistant IA : clé, crédit et test.',
+  },
+  OTHER: {
+    name: 'Autres services', role: 'Telegram pour les alertes, la BCE pour les taux de change, PostHog pour les fonctions en essai.',
+    impact: 'Rien de visible tout de suite : une alerte ou un taux de change peut manquer.', check: 'Le code de l’erreur, puis Telegram, la BCE ou PostHog.',
   },
   SENDER_APP: { name: 'App de l’expéditeur', role: 'L’app Yadony de la personne qui envoie un colis. Son état n’est pas mesuré ici.' },
   TRAVELER_APP: { name: 'App du voyageur', role: 'L’app Yadony de la personne qui transporte le colis. Son état n’est pas mesuré ici.' },
@@ -94,12 +118,25 @@ export function causeOf(error: Pick<ServiceError, 'service' | 'code'>): string {
 /** Ordre d'affichage de la liste des services. */
 export const SERVICE_ORDER: readonly ServiceId[] = [
   'SERVER', 'DATABASE', 'STRIPE', 'MOBILE_MONEY', 'IDENTITY',
-  'STORAGE', 'NOTIFICATIONS', 'MESSAGING', 'MESSAGE_FUNCTION', 'EMAIL',
+  'SMS', 'EMAIL', 'NOTIFICATIONS', 'STORAGE', 'CALLS', 'MESSAGING', 'MESSAGE_FUNCTION',
+  'ADDRESSES', 'FLIGHTS', 'ASSISTANT', 'OTHER',
 ]
+
+/** Texte d'un service ajouté côté serveur et encore inconnu ici : la page l'affiche au lieu de casser. */
+export function textOf(id: NodeId): NodeText {
+  return NODE_TEXTS[id] ?? { name: id, role: 'Service ajouté récemment.' }
+}
+
+export const formatCount = (n: number) => n.toLocaleString('fr-FR')
 
 export function formatDuration(ms: number | null | undefined): string {
   if (ms === null || ms === undefined) return 'aucune'
   return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1).replace('.', ',')} s`
+}
+
+/** Date et heure courtes : « 24/12 18:42 ». */
+export function formatMoment(at: Date | number): string {
+  return new Date(at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '')
 }
 
 export function formatTime(iso: string | null | undefined): string {

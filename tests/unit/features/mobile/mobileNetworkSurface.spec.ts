@@ -172,17 +172,23 @@ const REACHED_OUTSIDE_MOBILE = [
   'app/features/supervision/components/ErrorList.vue',
   'app/features/supervision/components/ExchangeList.vue',
   'app/features/supervision/components/ExchangeSheet.vue',
+  'app/features/supervision/components/PeriodBar.vue',
+  'app/features/supervision/components/ReplayBar.vue',
   'app/features/supervision/components/ServiceList.vue',
   'app/features/supervision/components/ServiceSheet.vue',
   'app/features/supervision/components/StateBadge.vue',
   'app/features/supervision/components/SupervisionBoard.vue',
   'app/features/supervision/components/ToneBadge.vue',
+  'app/features/supervision/components/UsageList.vue',
   'app/features/supervision/composables/useExchanges.ts',
+  'app/features/supervision/composables/useHistory.ts',
+  'app/features/supervision/composables/useReplay.ts',
   'app/features/supervision/composables/useSupervision.ts',
   'app/features/supervision/lib/cityNodes.ts',
   'app/features/supervision/lib/cityScene.ts',
   'app/features/supervision/lib/exchangePath.ts',
   'app/features/supervision/lib/exchangeTexts.ts',
+  'app/features/supervision/lib/period.ts',
   'app/features/supervision/lib/roads.ts',
   'app/features/supervision/lib/serviceTexts.ts',
   'app/features/supervision/services/supervisionService.ts',
@@ -224,6 +230,8 @@ const NET_ALLOW: Allow[] = [
   { file: 'app/features/overview/services/overviewService.ts', line: "return useApi()<AdminOverview>('/admin/metrics/overview', { query: { period } })" },
   { file: 'app/features/supervision/services/supervisionService.ts', line: "return useApi()<SupervisionSnapshot>('/admin/supervision', { timeout: 10_000, retry: 0 })" },
   { file: 'app/features/supervision/services/supervisionService.ts', line: "return useApi()<ExchangesPage>('/admin/supervision/exchanges', { query: { after, everything }, timeout: 10_000, retry: 0 })" },
+  { file: 'app/features/supervision/services/supervisionService.ts', line: "return useApi()<UsagePage>('/admin/supervision/usage', { query: { from: from.toISOString(), to: to.toISOString() }, timeout: 15_000, retry: 0 })" },
+  { file: 'app/features/supervision/services/supervisionService.ts', line: "return useApi()<HistoryPage>('/admin/supervision/history', { query: { from: from.toISOString(), to: to.toISOString(), ...filters }, timeout: 15_000, retry: 0 })" },
   { file: 'app/features/auth/composables/useFirebaseAuth.ts', line: 'const api = useApi()' },
   { file: 'app/composables/useDeviceRegistration.ts', line: 'const api = useApi()' },
 ]
@@ -348,6 +356,8 @@ const ALLOWED_READS = [
   'GET /admin/notifications/feed',
   'GET /admin/supervision',
   'GET /admin/supervision/exchanges',
+  'GET /admin/supervision/history',
+  'GET /admin/supervision/usage',
   'GET /admin/support/tickets',
   'GET /admin/support/tickets/{uuid}',
   'GET /admin/users',
@@ -450,6 +460,8 @@ net.respond = (method, url, opts) => {
     [`POST /admin/alerts/${U}/claim`]: () => { net.state.claimed = true; return alert() },
     [`DELETE /admin/alerts/${U}/claim`]: () => { net.state.claimed = false; return alert() },
     'GET /admin/supervision': () => ({ generatedAt: `${NOW}Z`, startedAt: `${NOW}Z`, checking: false, services: [], errors: [] }),
+    'GET /admin/supervision/usage': () => ({ available: true, since: `${NOW}Z`, from: `${NOW}Z`, to: `${NOW}Z`, bucketSeconds: 60, services: [] }),
+    'GET /admin/supervision/history': () => ({ available: true, exchanges: [], next: null }),
     'GET /admin/supervision/exchanges': () => ({
       startedAt: `${NOW}Z`, revision: 1,
       exchanges: [{ id: 1, requestId: 'r', at: `${NOW}Z`, kind: 'CARD_PAYMENT', origin: 'APP', method: 'POST', route: '/bids/checkout', httpStatus: 200, durationMs: 5, result: 'DONE', sqlCount: 1, steps: [] }],
@@ -550,7 +562,7 @@ describe('mobile network surface: at runtime', () => {
     const w = await show(LivePage, { path: '/m/en-direct' })
     await w.find('[data-test="exchange-row-1"]').trigger('click'); await flushPromises()
     for (const b of w.findAll('button')) { await b.trigger('click'); await flushPromises() }
-    expect(take()).toEqual(['GET /admin/supervision', 'GET /admin/supervision/exchanges'])
+    expect(take()).toEqual(['GET /admin/supervision', 'GET /admin/supervision/exchanges', 'GET /admin/supervision/history', 'GET /admin/supervision/usage'])
   })
 
   it('support: list, read, assign (POST) and reply (POST) only', async () => {

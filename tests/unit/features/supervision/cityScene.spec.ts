@@ -79,6 +79,16 @@ describe('createCity', () => {
     expect(city.vanCount()).toBe(MAX_VANS)
   })
 
+  it('vider les routes : plus une camionnette, et la ville reste utilisable', () => {
+    const city = build()
+    city.drive('STRIPE', 2, false)
+    city.travel(legsOf(exchange({ steps: [step('SMS')] })), 1)
+    city.clear()
+    expect(city.vanCount()).toBe(0)
+    city.travel(legsOf(exchange({})))
+    expect(city.vanCount()).toBe(1)
+  })
+
   it('moins de mouvement demandé : ni camionnette, ni trajet de caméra', () => {
     const city = build({ motion: false, dark: true })
     city.drive('STRIPE', 3, false)
