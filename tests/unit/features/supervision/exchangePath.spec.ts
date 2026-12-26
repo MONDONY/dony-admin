@@ -66,11 +66,11 @@ describe('trajet d’un échange', () => {
     const origins: ExchangeOrigin[] = ['APP', 'SENDER_APP', 'TRAVELER_APP', 'WEB', 'SERVER', 'STRIPE', 'MOBILE_MONEY', 'IDENTITY', 'OTHER']
     for (const origin of origins) {
       for (const kind of ['MESSAGE_SENT', null] as const) {
-        const e = exchange({ origin, kind, sqlCount: 1, steps: [step('NOTIFICATIONS'), step('SMS' as never)] })
+        const e = exchange({ origin, kind, sqlCount: 1, steps: [step('NOTIFICATIONS'), step('FAX' as never)] })
         const legs = legsOf(e)
         expect(legs.length).toBeGreaterThan(0)
         for (const l of legs) expect(CITY_ROADS[l.road], l.road).toBeDefined()
-        expect(stagesOf(e).map(s => s.node)).not.toContain('SMS')
+        expect(stagesOf(e).map(s => s.node)).not.toContain('FAX')
       }
     }
     expect(stages(exchange({ origin: 'WEB' }))[0]).toBe('WEB')

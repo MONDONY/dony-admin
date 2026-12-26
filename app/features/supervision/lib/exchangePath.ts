@@ -26,6 +26,15 @@ const appOf = (e: Exchange): 'SENDER_APP' | 'TRAVELER_APP' => (e.origin === 'TRA
 const isMessage = (e: Exchange) => e.kind === 'MESSAGE_SENT'
 const PROVIDERS: readonly string[] = ['STRIPE', 'MOBILE_MONEY', 'IDENTITY']
 
+/** Services à qui l'échange a parlé, comme le calcule le serveur pour l'historique. */
+export function servicesOf(e: Exchange): ServiceId[] {
+  const passed: ServiceId[] = e.steps.map(s => s.service)
+  if (e.sqlCount > 0) passed.push('DATABASE')
+  if (isMessage(e)) passed.push('MESSAGING', 'MESSAGE_FUNCTION')
+  if (PROVIDERS.includes(e.origin)) passed.push(e.origin as ServiceId)
+  return ['SERVER', ...new Set(passed)]
+}
+
 /** Étapes par service ; la base n'est connue que par son nombre de requêtes, sauf quand elle échoue. */
 function services(e: Exchange): { service: ServiceId; step?: ExchangeStep }[] {
   // Un service ajouté plus tard côté serveur n'a pas encore de route ici : la ville l'ignore.

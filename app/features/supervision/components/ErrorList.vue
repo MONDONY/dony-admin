@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { NODE_TEXTS, causeOf, formatTime } from '@/features/supervision/lib/serviceTexts'
+import { textOf, causeOf, formatTime } from '@/features/supervision/lib/serviceTexts'
 import type { ServiceError, ServiceId } from '@/features/supervision/types/index'
 
 defineProps<{ errors: ServiceError[]; since: string | null }>()
@@ -27,7 +27,7 @@ function toggle(e: ServiceError) {
       >
         <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-danger" aria-hidden="true" />
         <span class="min-w-0 flex-1 text-sm leading-snug">
-          <b class="block font-semibold">{{ NODE_TEXTS[e.service].name }}</b>
+          <b class="block font-semibold">{{ textOf(e.service).name }}</b>
           <span class="text-text-muted">{{ causeOf(e) }}</span>
         </span>
         <span class="text-xs tabular-nums text-text-muted">{{ formatTime(e.at) }}</span>
@@ -36,8 +36,8 @@ function toggle(e: ServiceError) {
         v-if="open === e.id" :data-test="`error-detail-${e.id}`"
         class="mx-2 mb-2 rounded-btn bg-surface-elevated p-3 text-sm [&_dd]:mb-2 [&_dd]:break-words [&_dd]:font-semibold [&_dt]:text-text-muted"
       >
-        <dt>Pour l’utilisateur</dt><dd>{{ NODE_TEXTS[e.service].impact }}</dd>
-        <dt>À vérifier</dt><dd>{{ NODE_TEXTS[e.service].check }}</dd>
+        <dt>Pour l’utilisateur</dt><dd>{{ textOf(e.service).impact }}</dd>
+        <dt>À vérifier</dt><dd>{{ textOf(e.service).check }}</dd>
         <template v-if="e.route"><dt>Appel</dt><dd>{{ e.method }} {{ e.route }} (réponse {{ e.httpStatus }})</dd></template>
         <dt>Code</dt><dd>{{ e.code }}</dd>
         <template v-if="e.requestId"><dt>Numéro de requête</dt><dd class="select-all">{{ e.requestId }}</dd></template>
