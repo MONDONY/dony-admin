@@ -117,6 +117,17 @@ describe('/colis, onglet Demandes', () => {
     expect(sans.find('[data-test="export-csv-package-requests"]').exists()).toBe(false)
   })
 
+  it.each([
+    ['announcements', 'export-csv-announcements'],
+    ['demandes', 'export-csv-package-requests'],
+  ])('onglet %s : le bouton d’export est tout en haut, juste sous les onglets', async (tab, testId) => {
+    query = { tab }
+    const w = await mountPage()
+    const row = w.get(`[data-test="${testId}"]`).element.closest('div.mb-3')
+    expect(row).not.toBeNull()
+    expect(row!.previousElementSibling!.contains(w.get('[data-test="tab-bids"]').element)).toBe(true)
+  })
+
   it('ancien back : mention « indisponible », pas d’erreur rouge', async () => {
     query = { tab: 'demandes' }
     svc.list.mockRejectedValue(Object.assign(new Error('404'), { statusCode: 404, data: {} }))

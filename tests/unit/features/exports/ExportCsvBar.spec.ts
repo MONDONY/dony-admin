@@ -7,15 +7,15 @@ vi.mock('@/features/exports/services/exportService', () => ({ exportService: svc
 const download = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/downloadBlob', () => ({ downloadBlob: download }))
 
-import ExportCsvButton from '@/features/exports/components/ExportCsvButton.vue'
+import ExportCsvBar from '@/features/exports/components/ExportCsvBar.vue'
 
 const mountIt = async (type: 'announcements' | 'package-requests') => {
-  const w = mount(ExportCsvButton, { props: { type } })
+  const w = mount(ExportCsvBar, { props: { type } })
   await flushPromises()
   return w
 }
 
-describe('ExportCsvButton', () => {
+describe('ExportCsvBar', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     svc.fetchBlob.mockResolvedValue(new Blob(['id\n']))
@@ -26,7 +26,7 @@ describe('ExportCsvButton', () => {
     const w = await mountIt(type)
     await w.get(`[data-test="export-csv-${type}"]`).trigger('click')
     await flushPromises()
-    expect(svc.fetchBlob).toHaveBeenCalledWith({ type, from: null, to: null })
+    expect(svc.fetchBlob).toHaveBeenCalledWith({ type, from: null, to: null, status: null })
     expect(download).toHaveBeenCalledTimes(1)
     expect(download.mock.calls[0][1]).toBe(`export-${type}.csv`)
   })
@@ -59,5 +59,38 @@ describe('ExportCsvButton', () => {
     await flushPromises()
     expect(w.get('[data-test="export-csv-error-package-requests"]').text()).toBe('export boom')
     expect(download).not.toHaveBeenCalled()
+  })
+
+  it('propose les statuts du type et les envoie avec la période choisie', async () => {
+    seedAuth('ADMIN')
+    const w = await mountIt('announcements')
+    const labels = w.get('[data-test="export-status-announcements"]').findAll('option').map(o => o.text())
+    expect(labels[0]).toBe('Tous les statuts')
+    expect(labels).toContain('Terminés')
+    await w.get('[data-test="export-status-announcements"]').setValue('COMPLETED')
+    await w.get('[data-test="export-from-announcements"]').setValue('2026-12-01')
+    await w.get('[data-test="export-to-announcements"]').setValue('2026-12-31')
+    await w.get('[data-test="export-csv-announcements"]').trigger('click')
+    await flushPromises()
+    expect(svc.fetchBlob).toHaveBeenCalledWith({ type: 'announcements', from: '2026-12-01', to: '2026-12-31', status: 'COMPLETED' })
+  })
+
+  it('propose « En cours » pour les demandes aussi, avec leurs propres statuts', async () => {
+    seedAuth('ADMIN')
+    const w = await mountIt('package-requests')
+    await w.get('[data-test="export-status-package-requests"]').setValue('OPEN,NEGOTIATING,ACCEPTED')
+    await w.get('[data-test="export-csv-package-requests"]').trigger('click')
+    await flushPromises()
+    expect(svc.fetchBlob).toHaveBeenCalledWith({ type: 'package-requests', from: null, to: null, status: 'OPEN,NEGOTIATING,ACCEPTED' })
+  })
+
+  it('« Tous les statuts » n’envoie aucun statut', async () => {
+    seedAuth('ADMIN')
+    const w = await mountIt('announcements')
+    await w.get('[data-test="export-status-announcements"]').setValue('COMPLETED')
+    await w.get('[data-test="export-status-announcements"]').findAll('option')[0]!.setSelected()
+    await w.get('[data-test="export-csv-announcements"]').trigger('click')
+    await flushPromises()
+    expect(svc.fetchBlob.mock.calls[0][0].status).toBeNull()
   })
 })

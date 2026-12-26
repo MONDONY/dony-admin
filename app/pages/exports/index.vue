@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useExports } from '@/features/exports/composables/useExports'
-import { EXPORT_TYPES } from '@/features/exports/types/index'
+import { EXPORT_DATE_KIND, EXPORT_STATUS_OPTIONS, EXPORT_TYPES } from '@/features/exports/types/index'
 
 definePageMeta({ middleware: 'admin-only', permission: 'EXPORT_RUN', pageTitle: 'Exports', pageSubtitle: 'Exports CSV pour conformité et comptabilité' })
 
@@ -22,8 +22,14 @@ onMounted(() => { ready.value = true })
         </select>
       </label>
 
+      <label v-if="EXPORT_STATUS_OPTIONS[filters.type]" class="text-sm text-text-muted">Statut
+        <select v-model="filters.status" data-test="export-status" class="mt-1 w-full rounded-btn border border-border bg-bg p-2 text-sm">
+          <option v-for="o in EXPORT_STATUS_OPTIONS[filters.type]" :key="o.label" :value="o.value">{{ o.label }}</option>
+        </select>
+      </label>
+
       <div class="flex gap-3">
-        <label class="text-sm text-text-muted flex-1">Du
+        <label class="text-sm text-text-muted flex-1">{{ EXPORT_DATE_KIND[filters.type] ?? '' }} du
           <input v-model="filters.from" data-test="export-from" type="date" class="mt-1 w-full rounded-btn border border-border bg-bg p-2 text-sm">
         </label>
         <label class="text-sm text-text-muted flex-1">Au
@@ -33,6 +39,7 @@ onMounted(() => { ready.value = true })
 
       <p class="text-xs text-text-muted">
         Laisse les dates vides pour exporter l'intégralité de la période.
+        <template v-if="filters.type === 'announcements'">Pour les annonces, les dates portent sur le jour de départ du trajet.</template>
       </p>
 
       <p v-if="error" data-test="export-error" class="text-sm text-danger">{{ error }}</p>
