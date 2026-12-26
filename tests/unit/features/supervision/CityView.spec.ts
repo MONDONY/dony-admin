@@ -60,7 +60,7 @@ describe('CityView', () => {
     expect(city.focus).toHaveBeenCalledWith('EMAIL')
     const leg = { road: 'SERVER>EMAIL', back: false, deduced: false, fails: false }
     exposed.travel([leg])
-    expect(city.travel).toHaveBeenCalledWith([leg], 0)
+    expect(city.travel).toHaveBeenCalledWith([leg], 0, false)
     city.home.mockClear()
     exposed.highlight([leg], true)
     exposed.highlight([], false)

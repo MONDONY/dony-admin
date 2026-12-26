@@ -11,6 +11,7 @@ import ExchangeSheet from './ExchangeSheet.vue'
 import { useSupervision } from '@/features/supervision/composables/useSupervision'
 import { useExchanges } from '@/features/supervision/composables/useExchanges'
 import { legsOf } from '@/features/supervision/lib/exchangePath'
+import { activityLabel, isAction } from '@/features/supervision/lib/exchangeTexts'
 import { formatTime } from '@/features/supervision/lib/serviceTexts'
 import type { NodeId } from '@/features/supervision/lib/cityNodes'
 import type { Exchange, LinkState, ServiceId } from '@/features/supervision/types/index'
@@ -31,9 +32,16 @@ const { snapshot, services, errors, states, link, loading, unavailable, error, l
 
 /** Échanges reçus ensemble : leurs camionnettes partent l'une après l'autre, comme ils sont arrivés. */
 const SPREAD_SECONDS = 0.5
-const { exchanges, everything, supported, isFrozen, waiting, toggleFreeze, latest } = useExchanges((fresh) => {
-  fresh.forEach((e, i) => city.value?.travel(legsOf(e), i * SPREAD_SECONDS))
+/** Ouvrir un écran de l'app fait une rafale de lectures : quelques camionnettes suffisent à la montrer. */
+const MAX_READINGS_DRAWN = 6
+const { exchanges, everything, supported, isFrozen, waiting, toggleFreeze, latest, lastAt } = useExchanges((fresh) => {
+  let readings = 0
+  fresh.filter(e => isAction(e) || ++readings <= MAX_READINGS_DRAWN)
+    .forEach((e, i) => city.value?.travel(legsOf(e), i * SPREAD_SECONDS, !isAction(e)))
 })
+const activity = computed(() => (supported.value && snapshot.value && link.value === 'OK'
+  ? activityLabel(lastAt.value, snapshot.value.generatedAt)
+  : null))
 watch(supported, (yes) => { if (yes) tab.value = 'exchanges' })
 
 const chosen = ref<Exchange | null>(null)
@@ -94,7 +102,7 @@ const selectService = (id: ServiceId) => select(id, true)
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
       <p class="font-display text-lg font-extrabold" :class="troubled > 0 && 'text-danger'" data-test="supervision-summary" role="status">{{ summary }}</p>
       <p class="text-sm tabular-nums text-text-muted">
-        <template v-if="lastReadAt">Lu à {{ formatTime(lastReadAt.toISOString()) }}. </template><template v-if="!compact">{{ supported ? 'Une camionnette est un échange réel.' : 'Une camionnette est un appel réel ; seules quelques-unes sont dessinées.' }}</template>
+        <template v-if="lastReadAt">Lu à {{ formatTime(lastReadAt.toISOString()) }}. </template><span v-if="activity" data-test="supervision-activity">{{ `${activity} ` }}</span><template v-if="!compact">{{ supported ? 'Une camionnette est un échange réel ; les plus pâles sont des lectures d’écran.' : 'Une camionnette est un appel réel ; seules quelques-unes sont dessinées.' }}</template>
       </p>
     </div>
     <p v-if="banner" data-test="supervision-banner" role="alert" class="flex items-start gap-2 rounded-card bg-danger/10 p-4 text-sm font-semibold text-danger">
