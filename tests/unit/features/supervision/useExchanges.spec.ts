@@ -5,7 +5,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 const api = vi.fn()
 vi.mock('@/composables/useApi', () => ({ useApi: () => api }))
 
-import { EXCHANGES_POLL_MS, useExchanges } from '@/features/supervision/composables/useExchanges'
+import { EXCHANGES_POLL_MS, MAX_READINGS, useExchanges } from '@/features/supervision/composables/useExchanges'
 import type { Exchange } from '@/features/supervision/types/index'
 import { exchange, page, step } from './fixtures'
 
@@ -35,11 +35,20 @@ describe('useExchanges', () => {
     vi.restoreAllMocks()
   })
 
+  /** Première lecture : tout, puis les actions seules. Ensuite : les pages, l'une après l'autre. */
+  function serve(first: unknown, actions: unknown, ...next: unknown[]) {
+    api.mockResolvedValueOnce(first).mockResolvedValueOnce(actions)
+    for (const p of next) api.mockResolvedValueOnce(p)
+    api.mockResolvedValue(next.at(-1) ?? page([], 99))
+  }
+  const reading = (id: number, over = {}) => exchange({ id, kind: null, method: 'GET', route: '/bids/me', ...over })
+
   it('ne demande que les nouveautés, met à jour les échanges complétés, n’annonce que les nouveaux', async () => {
-    api
-      .mockResolvedValueOnce(page([exchange({ id: 2 }), exchange({ id: 1 })], 2))
-      .mockResolvedValueOnce(page([exchange({ id: 4 }), exchange({ id: 3 }), exchange({ id: 1, steps: [step('NOTIFICATIONS')] })], 5))
-      .mockResolvedValue(page([], 5))
+    serve(
+      page([exchange({ id: 2 }), exchange({ id: 1 })], 2), page([exchange({ id: 2 }), exchange({ id: 1 })], 2),
+      page([exchange({ id: 4 }), exchange({ id: 3 }), exchange({ id: 1, steps: [step('NOTIFICATIONS')] })], 5),
+      page([], 5),
+    )
     const s = start()
     await flushPromises()
     expect(s.supported.value).toBe(true)
@@ -50,39 +59,51 @@ describe('useExchanges', () => {
     expect(onNew.mock.calls[0]![0].map(e => e.id)).toEqual([3, 4])
     await poll()
     expect(onNew).toHaveBeenCalledTimes(1)
-    expect(asked().map(q => q.after)).toEqual([0, 2, 5])
+    expect(asked()).toEqual([
+      { after: 0, everything: true }, { after: 0, everything: false }, { after: 2, everything: true }, { after: 5, everything: true },
+    ])
+  })
+
+  it('la liste se limite aux actions, mais les lectures sont annoncées et comptent comme activité', async () => {
+    serve(page([reading(9)], 9), page([exchange({ id: 3 })], 9), page([reading(10, { at: '2026-12-25T14:05:00Z' })], 10), page([], 10))
+    const s = start()
+    await flushPromises()
+    expect(ids(s)).toEqual([3])
+    await poll()
+    expect(onNew.mock.calls[0]![0].map(e => e.id)).toEqual([10])
+    expect(ids(s)).toEqual([3])
+    expect(s.lastAt.value).toBe('2026-12-25T14:05:00Z')
+    s.everything.value = true
+    expect(ids(s)).toEqual([10, 9, 3])
+  })
+
+  it('une rafale de lectures ne chasse aucune action, et une lecture en échec est montrée', async () => {
+    const burst = Array.from({ length: MAX_READINGS + 50 }, (_, i) => reading(100 + i))
+    serve(page([], 1), page([exchange({ id: 1 })], 1), page([...burst, reading(500, { result: 'FAILED' })], 500), page([], 500))
+    const s = start()
+    await flushPromises()
+    await poll()
+    expect(ids(s)).toEqual([500, 1])
+    s.everything.value = true
+    expect(ids(s)).toHaveLength(MAX_READINGS + 2)
   })
 
   it('serveur redémarré : repart d’une liste vide, sans fausses nouveautés', async () => {
-    api
-      .mockResolvedValueOnce(page([exchange({ id: 90 })], 90))
-      .mockResolvedValueOnce(page([], 1, '2026-12-25T13:59:00Z'))
-      .mockResolvedValue(page([exchange({ id: 1 })], 1, '2026-12-25T13:59:00Z'))
+    const again = '2026-12-25T13:59:00Z'
+    serve(page([exchange({ id: 90 })], 90), page([], 90), page([], 1, again), page([exchange({ id: 1 })], 1, again))
     const s = start()
     await flushPromises()
     await poll()
     expect(ids(s)).toEqual([])
+    expect(s.lastAt.value).toBeNull()
     await poll()
     expect(ids(s)).toEqual([1])
-    expect(asked().map(q => q.after)).toEqual([0, 90, 0])
+    expect(asked().map(q => q.after)).toEqual([0, 0, 90, 0, 0])
     expect(onNew).not.toHaveBeenCalled()
   })
 
-  it('passer à « Tout » relit depuis le début et ignore la réponse demandée avant', async () => {
-    let late!: (_p: unknown) => void
-    api.mockReturnValueOnce(new Promise((r) => { late = r })).mockResolvedValue(page([exchange({ id: 5, kind: null })], 5))
-    const s = start()
-    s.everything.value = true
-    await flushPromises()
-    await vi.advanceTimersByTimeAsync(1)
-    late(page([exchange({ id: 1 })], 1))
-    await flushPromises()
-    expect(ids(s)).toEqual([5])
-    expect(asked().at(-1)).toEqual({ after: 0, everything: true })
-  })
-
   it('figer garde la liste et compte ce qui attend', async () => {
-    api.mockResolvedValueOnce(page([exchange({ id: 1 })], 1)).mockResolvedValueOnce(page([exchange({ id: 2 })], 2)).mockResolvedValue(page([], 2))
+    serve(page([exchange({ id: 1 })], 1), page([], 1), page([exchange({ id: 2 }), reading(3)], 3), page([], 3))
     const s = start()
     await flushPromises()
     s.toggleFreeze()
@@ -110,10 +131,10 @@ describe('useExchanges', () => {
     hidden = true
     document.dispatchEvent(new Event('visibilitychange'))
     await vi.advanceTimersByTimeAsync(EXCHANGES_POLL_MS * 4)
-    expect(api).toHaveBeenCalledTimes(1)
+    expect(api).toHaveBeenCalledTimes(2)
     hidden = false
     document.dispatchEvent(new Event('visibilitychange'))
     await vi.advanceTimersByTimeAsync(1)
-    expect(api).toHaveBeenCalledTimes(2)
+    expect(api).toHaveBeenCalledTimes(3)
   })
 })

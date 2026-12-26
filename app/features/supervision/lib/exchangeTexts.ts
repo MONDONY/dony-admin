@@ -54,6 +54,23 @@ export const ORIGIN_LABELS: Readonly<Record<ExchangeOrigin, string>> = {
   OTHER: 'Un autre service',
 }
 
+/** Montré par défaut : une action de la liste, ou n'importe quel échange où quelque chose a échoué. */
+export const isAction = (e: Exchange) => e.kind !== null || e.result === 'FAILED' || e.result === 'INCOMPLETE'
+
+/** Au-delà, la page dit que c'est calme : une ville immobile ne doit pas passer pour une panne. */
+const QUIET_MS = 60_000
+
+/** Activité en clair, mesurée avec l'horloge du serveur (`now`) et non celle de l'appareil. */
+export function activityLabel(lastAt: string | null, now: string): string {
+  if (!lastAt) return 'Calme : aucune activité depuis le démarrage du serveur.'
+  const ms = Date.parse(now) - Date.parse(lastAt)
+  if (ms < QUIET_MS) return 'Activité en cours.'
+  const minutes = Math.floor(ms / 60_000)
+  const hours = Math.floor(minutes / 60)
+  // Espaces insécables : « 23 » et « min » ne se séparent pas en fin de ligne.
+  return `Calme : dernière activité il y a\u00A0${hours ? `${hours}\u00A0h` : `${minutes}\u00A0min`}.`
+}
+
 /** Nom en clair ; une route hors liste garde son modèle, seul moyen de la reconnaître. */
 export function exchangeName(e: Exchange): string {
   if (e.kind === 'MESSAGE_SENT' && e.origin === 'SERVER') return 'Message automatique'

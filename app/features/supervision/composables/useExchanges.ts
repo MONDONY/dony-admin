@@ -1,14 +1,27 @@
-import { computed, onMounted, onUnmounted, ref, shallowRef, watch, type Ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef, type Ref } from 'vue'
 import { supervisionService } from '@/features/supervision/services/supervisionService'
+import { isAction } from '@/features/supervision/lib/exchangeTexts'
 import type { Exchange } from '@/features/supervision/types/index'
 
 export const EXCHANGES_POLL_MS = 2500
 /** Autant que le serveur en garde : au-delà, les plus anciens sortent de la liste. */
-export const MAX_KEPT = 500
+export const MAX_ACTIONS = 500
+export const MAX_READINGS = 200
+
+/** Du plus récent au plus ancien. Comme sur le serveur, les lectures ne chassent jamais les actions. */
+function keep(exchanges: Iterable<Exchange>): Exchange[] {
+  const sorted = [...exchanges].sort((a, b) => b.id - a.id)
+  let actions = 0
+  let readings = 0
+  return sorted.filter(e => (isAction(e) ? ++actions <= MAX_ACTIONS : ++readings <= MAX_READINGS))
+}
 
 /**
  * Derniers échanges, relus toutes les 2,5 s tant que la page est visible. Seuls les nouveautés et
  * les échanges complétés (notification partie après la réponse) sont demandés au serveur.
+ *
+ * Tout est lu, actions et lectures d'écran : la ville montre l'activité réelle, et c'est la liste seule
+ * qui se limite aux actions. Sinon, une nuit sans action ressemblait à une panne.
  *
  * @param onNew échanges jamais vus, du plus ancien au plus récent ; pas ceux de la première lecture
  */
@@ -40,7 +53,11 @@ export function useExchanges(onNew?: (_exchanges: Exchange[]) => void) {
   async function read() {
     const mine = round
     try {
-      const page = await supervisionService.exchanges(revision, everything.value)
+      const first = startedAt === null
+      const page = await supervisionService.exchanges(revision, true)
+      // Au départ, le serveur ne rend que les 100 derniers : les actions sont demandées à part,
+      // sinon une rafale de lectures les cacherait.
+      const actions = first ? await supervisionService.exchanges(0, false) : null
       if (mine !== round) return
       supported.value = true
       if (startedAt !== null && startedAt !== page.startedAt) {
@@ -48,13 +65,13 @@ export function useExchanges(onNew?: (_exchanges: Exchange[]) => void) {
         restart()
         return
       }
-      const first = startedAt === null
       startedAt = page.startedAt
       revision = page.revision
-      if (page.exchanges.length) {
+      const received = [...(actions?.exchanges ?? []), ...page.exchanges]
+      if (received.length) {
         const byId = new Map(all.value.map(e => [e.id, e]))
-        for (const e of page.exchanges) byId.set(e.id, e)
-        all.value = [...byId.values()].sort((a, b) => b.id - a.id).slice(0, MAX_KEPT)
+        for (const e of received) byId.set(e.id, e)
+        all.value = keep(byId.values())
         const fresh = page.exchanges.filter(e => e.id > newest).sort((a, b) => a.id - b.id)
         newest = Math.max(newest, all.value[0]!.id)
         if (!first && fresh.length) onNew?.(fresh)
@@ -93,18 +110,18 @@ export function useExchanges(onNew?: (_exchanges: Exchange[]) => void) {
     clear()
     document.removeEventListener('visibilitychange', onVisibility)
   })
-  watch(everything, () => {
-    restart()
-    schedule(0)
-  })
 
-  const exchanges = computed(() => frozen.value ?? all.value)
+  const listed = (from: Exchange[]) => (everything.value ? from : from.filter(isAction))
+  const exchanges = computed(() => listed(frozen.value ?? all.value))
   const isFrozen = computed(() => frozen.value !== null)
   /** Figer garde la liste à l'écran ; la lecture continue, rien n'est perdu à la reprise. */
   function toggleFreeze() { frozen.value = frozen.value ? null : all.value }
-  const waiting = computed(() => (frozen.value ? all.value.filter(e => e.id > (frozen.value![0]?.id ?? 0)).length : 0))
+  const waiting = computed(() => (frozen.value ? listed(all.value).filter(e => e.id > (frozen.value![0]?.id ?? 0)).length : 0))
   /** Version la plus à jour d'un échange, même liste figée. */
   const latest = (id: number) => all.value.find(e => e.id === id)
 
-  return { exchanges, everything, supported, isFrozen, waiting, toggleFreeze, latest }
+  /** Dernière activité réelle, lectures comprises, même liste figée. */
+  const lastAt = computed(() => all.value[0]?.at ?? null)
+
+  return { exchanges, everything, supported, isFrozen, waiting, toggleFreeze, latest, lastAt }
 }

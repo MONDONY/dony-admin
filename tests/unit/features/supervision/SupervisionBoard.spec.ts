@@ -133,19 +133,36 @@ describe('SupervisionBoard', () => {
   it('nouveaux échanges : une camionnette chacun, plus d’appels regroupés ; figer garde la liste', async () => {
     vi.useFakeTimers()
     let reads = 0
+    const burst = Array.from({ length: 15 }, (_, i) => exchange({ id: 10 + i, kind: null, method: 'GET', route: '/bids/me' }))
     serve(
       () => Promise.resolve(snapshot({ STRIPE: { totalCalls: 10 + reads * 5 } })),
-      () => Promise.resolve(reads++ === 0 ? page([exchange({ id: 1 })]) : reads === 2 ? page([exchange({ id: 2 }), exchange({ id: 3 })], 3) : page([], 3)),
+      // Les deux premières lectures sont le départ : tout, puis les actions seules.
+      () => Promise.resolve(++reads <= 2 ? page([exchange({ id: 1 })]) : reads === 3 ? page([exchange({ id: 2 }), exchange({ id: 3 }), ...burst], 3) : page([], 3)),
     )
     const w = await board()
     await w.get('[data-test="exchanges-freeze"]').trigger('click')
     await vi.advanceTimersByTimeAsync(5200)
-    expect(travel).toHaveBeenCalledTimes(2)
+    // Les deux actions, puis six lectures au plus, plus discrètes.
+    expect(travel.mock.calls.map(c => c[2])).toEqual([false, false, true, true, true, true, true, true])
     expect(drive).not.toHaveBeenCalled()
     expect(w.find('[data-test="exchange-row-3"]').exists()).toBe(false)
     expect(w.get('[data-test="exchanges-freeze"]').text()).toBe('Reprendre (2)')
     await w.get('[data-test="exchanges-freeze"]').trigger('click')
     expect(w.find('[data-test="exchange-row-3"]').exists()).toBe(true)
+    w.unmount()
+    vi.useRealTimers()
+  })
+
+  it('dit quand c’est calme, sauf si le serveur ne répond plus', async () => {
+    const quiet = exchange({ at: '2026-12-25T13:37:00Z' })
+    let down = false
+    vi.useFakeTimers()
+    serve(() => (down ? Promise.reject({ status: 502 }) : Promise.resolve(snapshot())), () => Promise.resolve(page([quiet])))
+    const w = await board({ compact: true })
+    expect(w.get('[data-test="supervision-activity"]').text()).toBe('Calme : dernière activité il y a\u00A023\u00A0min.')
+    down = true
+    await vi.advanceTimersByTimeAsync(5200)
+    expect(w.find('[data-test="supervision-activity"]').exists()).toBe(false)
     w.unmount()
     vi.useRealTimers()
   })
