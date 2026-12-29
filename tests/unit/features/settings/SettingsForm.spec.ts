@@ -448,7 +448,7 @@ describe('SettingsForm', () => {
   it('nearby_package_match_enabled porte un libellé lisible, jamais la clé brute', () => {
     const w = mountForm({ settings: [nearbyMatch] })
     const row = w.find('[data-test="setting-row-nearby_package_match_enabled"]')
-    expect(row.text()).toContain('Notifications pour un colis d’une ville voisine (même pays)')
+    expect(row.text()).toContain('Colis d’une ville voisine, même pays (notification et offre)')
     expect(row.text()).not.toContain('nearby_package_match_enabled')
   })
 

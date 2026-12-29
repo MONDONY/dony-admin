@@ -55,7 +55,7 @@ const SETTING_META: Record<string, { label: string; unit: string }> = {
   photo_purge_enabled: { label: 'Suppression des photos activée (sinon à blanc)', unit: '' },
   flights_enabled: { label: 'Billets d’avion (onglet Billets visible dans l’application)', unit: '' },
   nearby_package_match_enabled: {
-    label: 'Notifications pour un colis d’une ville voisine (même pays)',
+    label: 'Colis d’une ville voisine, même pays (notification et offre)',
     unit: '',
   },
   chat_phone_sharing_enabled: { label: 'Partage de numéro de téléphone dans le chat', unit: '' },
@@ -518,11 +518,11 @@ function requestSave(key: string) {
       title: opening ? 'Activer les colis d’une ville voisine' : 'Désactiver les colis d’une ville voisine',
       message: opening
         ? 'Un voyageur sera prévenu d’une demande dont une seule ville est celle de son trajet, si l’autre est '
-          + 'dans le même pays (Paris vers Thiès pour un trajet Paris vers Dakar). À activer une fois publiée la '
-          + 'version de l’application qui permet de proposer ce trajet : les versions plus anciennes ne le '
-          + 'permettent pas.'
-        : 'Les voyageurs ne seront plus prévenus que des demandes aux deux villes identiques. Ils pourront '
-          + 'toujours proposer un trajet proche s’ils trouvent la demande eux-mêmes.',
+          + 'dans le même pays (Paris vers Thiès pour un trajet Paris vers Dakar), et pourra proposer ce trajet. '
+          + 'À activer une fois publiée la version de l’application qui le permet, et installée par la plupart des '
+          + 'utilisateurs : les versions plus anciennes n’avertissent pas l’expéditeur que la ville diffère.'
+        : 'Les voyageurs ne seront plus prévenus que des demandes aux deux villes identiques, et ne pourront '
+          + 'plus proposer un trajet proche. Les discussions déjà ouvertes continuent.',
       confirmLabel: opening ? 'Activer' : 'Désactiver',
     }
     return
