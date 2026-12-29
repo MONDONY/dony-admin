@@ -58,6 +58,11 @@ const maxTracking: PlatformSetting = {
   key: 'tracking_photos_max_per_bid', value: '12', type: 'INTEGER',
   updatedAt: null, updatedByEmail: null,
 }
+// Colis d'une ville voisine : éteint par défaut, allumé une fois l'app publiée.
+const nearbyMatch: PlatformSetting = {
+  key: 'nearby_package_match_enabled', value: 'false', type: 'BOOLEAN',
+  updatedAt: null, updatedByEmail: null,
+}
 // Feature flag des billets d'avion : éteint par défaut, allumé depuis cet écran.
 const flights: PlatformSetting = {
   key: 'flights_enabled', value: 'false', type: 'BOOLEAN',
@@ -438,6 +443,32 @@ describe('SettingsForm', () => {
     expect(row.text()).toContain('Billets d’avion')
     expect(row.text()).not.toContain('flights_enabled')
     expect((w.find('[data-test="setting-value-flights_enabled"]').element as HTMLSelectElement).value).toBe('false')
+  })
+
+  it('nearby_package_match_enabled porte un libellé lisible, jamais la clé brute', () => {
+    const w = mountForm({ settings: [nearbyMatch] })
+    const row = w.find('[data-test="setting-row-nearby_package_match_enabled"]')
+    expect(row.text()).toContain('Notifications pour un colis d’une ville voisine (même pays)')
+    expect(row.text()).not.toContain('nearby_package_match_enabled')
+  })
+
+  it('activer les colis d’une ville voisine rappelle de publier l’application d’abord', async () => {
+    const w = mountForm({ settings: [nearbyMatch] })
+    await w.find('[data-test="setting-value-nearby_package_match_enabled"]').setValue('true')
+    await w.find('[data-test="setting-save-nearby_package_match_enabled"]').trigger('click')
+    expect(w.emitted('update')).toBeUndefined()
+    expect(w.text()).toContain('une fois publiée la version de l’application')
+    await w.find('[data-test="confirm"]').trigger('click')
+    expect(w.emitted('update')![0]).toEqual(['nearby_package_match_enabled', 'true'])
+  })
+
+  it('désactiver les colis d’une ville voisine dit ce qui continue', async () => {
+    const w = mountForm({ settings: [{ ...nearbyMatch, value: 'true' }] })
+    await w.find('[data-test="setting-value-nearby_package_match_enabled"]').setValue('false')
+    await w.find('[data-test="setting-save-nearby_package_match_enabled"]').trigger('click')
+    expect(w.text()).toContain('deux villes identiques')
+    await w.find('[data-test="confirm"]').trigger('click')
+    expect(w.emitted('update')![0]).toEqual(['nearby_package_match_enabled', 'false'])
   })
 
   it('chat_phone_sharing_enabled porte un libellé lisible et un sélecteur Activé / Désactivé', () => {
