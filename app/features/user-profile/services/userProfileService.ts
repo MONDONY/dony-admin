@@ -2,7 +2,7 @@ import { useApi } from '@/composables/useApi'
 import type { SectionPage, UserOverview, UserOverviewKpis, UserSection } from '@/features/user-profile/types/index'
 
 const KPI_KEYS: (keyof UserOverviewKpis)[] = [
-  'parcelsInProgress', 'activeTrips', 'heldByCurrency', 'openDisputes', 'totalDisputes',
+  'parcelsInProgress', 'activeTrips', 'heldByCurrency', 'walletBalances', 'openDisputes', 'totalDisputes',
   'reportsReceived', 'reportsSent', 'reportsPending', 'averageRating', 'ratingCount',
 ]
 

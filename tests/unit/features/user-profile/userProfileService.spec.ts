@@ -39,7 +39,7 @@ describe('userProfileService', () => {
     const res = await userProfileService.overview('u1')
     expect(res.kpis).toEqual({
       parcelsInProgress: 0, activeTrips: null, heldByCurrency: null, openDisputes: 2, totalDisputes: null,
-      reportsReceived: null, reportsSent: null, reportsPending: null, averageRating: null, ratingCount: null,
+      walletBalances: null, reportsReceived: null, reportsSent: null, reportsPending: null, averageRating: null, ratingCount: null,
     })
     expect(res.inProgress).toBeNull()
     expect(res.timeline).toBeNull()

@@ -1,5 +1,6 @@
 import { bidStatusMeta } from '@/features/bids/components/bidStatus'
 import { announcementStatusMeta } from '@/features/bids/lib/bidLabels'
+import { cashCommissionStatusMeta } from '@/features/finance/components/cashCommissionStatus'
 import { formatAmount } from '@/features/finance/types/index'
 import { DECLARATION_DISPUTE_TYPE_LABELS } from '@/features/incidents/lib/declarationLabels'
 import { paymentStatusMeta } from '@/features/payments/components/paymentStatus'
@@ -11,10 +12,11 @@ import { formatDayUtc } from '@/features/user-profile/lib/formatDayUtc'
 import { formatInstant } from '@/features/user-profile/lib/formatInstant'
 import { unchecked, toHref, type AdminRoute } from '@/lib/adminLinks'
 import type { BidStatus } from '@/features/bids/types/index'
+import type { CashCommissionStatus } from '@/features/finance/types/index'
 import type { PaymentStatus } from '@/features/payments/types/index'
 import type { ReportStatus } from '@/features/signalements/types/index'
 import type {
-  UserAuditRow, UserCancellationRow, UserDisputeRow, UserParcelRow, UserPaymentRow, UserRatingRow,
+  UserAuditRow, UserCancellationRow, UserCashSettlementRow, UserDisputeRow, UserParcelRow, UserPaymentRow, UserRatingRow,
   UserReportRow, UserRequestRow, UserTripRow,
 } from '@/features/user-profile/types/index'
 
@@ -193,6 +195,32 @@ export const paymentColumns: SectionColumn[] = [
   },
 ]
 
+const CHARGED_VIA: Record<string, string> = { WALLET: 'portefeuille', CARD: 'carte' }
+const commissionMeta = (r: UserCashSettlementRow): Meta | null => (r.commissionStatus
+  ? cashCommissionStatusMeta(r.commissionStatus as CashCommissionStatus) ?? { label: unlisted('Statut', r.commissionStatus), tone: 'neutral' }
+  : null)
+
+/** Règlements en espèces : l'argent ne passe pas par Yadony, seule la commission du voyageur est prélevée. */
+export const cashSettlementColumns: SectionColumn[] = [
+  { key: 'createdAt', label: 'Date', format: (r: UserCashSettlementRow) => formatInstant(r.createdAt) },
+  { key: 'trackingNumber', label: 'Référence', format: (r: UserCashSettlementRow) => r.trackingNumber ?? r.id.slice(0, 8) },
+  { key: 'corridor', label: 'Trajet' },
+  { key: 'role', label: 'Rôle', format: (r: UserCashSettlementRow) => roleLabel(r.role) },
+  statusCol('status', bidMeta, 'Colis'),
+  { key: 'amount', label: 'Montant', format: (r: UserCashSettlementRow) => (r.amount ? money(r.amount.amountCents, r.amount.currency) : '—') },
+  { key: 'commissionCents', label: 'Commission', format: (r: UserCashSettlementRow) => money(r.commissionCents, r.amount?.currency) },
+  {
+    key: 'commissionStatus', label: 'Prélèvement',
+    format: (r: UserCashSettlementRow) => {
+      const meta = commissionMeta(r)
+      if (!meta) return '—'
+      const via = r.chargedVia ? CHARGED_VIA[r.chargedVia] : null
+      return via ? `${meta.label} (${via})` : meta.label
+    },
+    tone: (r: UserCashSettlementRow) => commissionMeta(r)?.tone ?? null,
+  },
+]
+
 export const disputeColumns: SectionColumn[] = [
   { key: 'createdAt', label: 'Ouvert le', format: (r: UserDisputeRow) => formatInstant(r.createdAt) },
   { key: 'type', label: 'Type', format: (r: UserDisputeRow) => disputeTypeLabel(r.type) },
@@ -242,5 +270,6 @@ export const parcelLink = (r: UserParcelRow): string => href(unchecked.bidRoute(
 export const tripLink = (r: UserTripRow): string => href(unchecked.tripRoute(r.id))
 export const requestLink = (r: UserRequestRow): string => href(unchecked.packageRequestRoute(r.id))
 export const paymentLink = (r: UserPaymentRow): string => href(unchecked.paymentRoute(r.id))
+export const cashSettlementLink = (r: UserCashSettlementRow): string => href(unchecked.bidRoute(r.id))
 export const disputeLink = (r: UserDisputeRow): string => href(unchecked.disputeRoute(r.id))
 export const reportLink = (r: UserReportRow): string => href(unchecked.reportRoute(r.id))

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  auditColumns, cancellationColumns, disputeColumns, disputeLink, humanize, parcelColumns, parcelLink, paymentColumns,
+  auditColumns, cancellationColumns, cashSettlementColumns, disputeColumns, disputeLink, humanize, parcelColumns, parcelLink, paymentColumns,
   paymentLink, ratingColumns, reportColumns, reportLink, requestColumns, requestLink, roleLabel, tripColumns, tripLink,
 } from '@/features/user-profile/lib/sectionColumns'
 import { formatInstant } from '@/features/user-profile/lib/formatInstant'
@@ -171,5 +171,20 @@ describe('sectionColumns', () => {
     expect(txt(cancellationColumns, 'scope', { id: 'c', declaredByUser: true, status: 'RESOLVED', createdAt: '2026-10-20T10:00:00Z' })).toBe('—')
     expect(txt(ratingColumns, 'comment', { id: 'r', stars: 4, flagged: false, createdAt: '2026-10-20T10:00:00Z' })).toBe('—')
     expect(txt(tripColumns, 'tripLegIndex', { id: 't', status: 'ACTIVE', corridor: 'A → B', departureDate: '2026-10-25', availableKg: 1, pricePerKg: 2 })).toBe('—')
+  })
+})
+
+describe('cashSettlementColumns', () => {
+  const r = { id: 'abcdef123', trackingNumber: null, corridor: 'Paris → Dakar', role: 'SENDER', status: 'ACCEPTED', createdAt: '2026-10-20T10:00:00Z' }
+  it('montants ou prélèvement inconnus : tiret, jamais zéro', () => {
+    expect(txt(cashSettlementColumns, 'trackingNumber', r)).toBe('abcdef12')
+    for (const k of ['amount', 'commissionCents', 'commissionStatus']) expect(txt(cashSettlementColumns, k, r)).toBe('—')
+    expect(col(cashSettlementColumns, 'commissionStatus').tone!(r)).toBeNull()
+  })
+  it('prélèvement : par carte, échoué, statut inconnu', () => {
+    expect(txt(cashSettlementColumns, 'commissionStatus', { ...r, commissionStatus: 'CHARGED', chargedVia: 'CARD' })).toBe('Prélevée (carte)')
+    expect(txt(cashSettlementColumns, 'commissionStatus', { ...r, commissionStatus: 'FAILED' })).toBe('Échouée')
+    expect(col(cashSettlementColumns, 'commissionStatus').tone!({ ...r, commissionStatus: 'FAILED' })).toBe('danger')
+    expect(txt(cashSettlementColumns, 'commissionStatus', { ...r, commissionStatus: 'NEW' })).toContain('NEW')
   })
 })

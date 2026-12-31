@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import UserListSection from '@/features/user-profile/components/UserListSection.vue'
 import UserWalletTab from '@/features/wallet/components/UserWalletTab.vue'
-import { paymentColumns, paymentLink } from '@/features/user-profile/lib/sectionColumns'
+import { cashSettlementColumns, cashSettlementLink, paymentColumns, paymentLink } from '@/features/user-profile/lib/sectionColumns'
 import { gate, paymentsOfPartyRoute, toHref, walletsOfPartyRoute } from '@/lib/adminLinks'
 import { useAuthStore } from '@/stores/auth'
 
@@ -30,5 +30,10 @@ const linkClass = 'inline-flex min-h-10 items-center rounded-btn px-2 text-sm fo
         </div>
       </template>
     </UserListSection>
+    <UserListSection
+      title="Règlements en espèces" hint="Payés de la main à la main : l’argent ne passe pas par Yadony, seule la commission du voyageur est prélevée."
+      :user-id="userId" section="cash-settlements" :columns="cashSettlementColumns" :link-for="cashSettlementLink"
+      empty-label="Aucun règlement en espèces pour ce compte" optional
+    />
   </div>
 </template>

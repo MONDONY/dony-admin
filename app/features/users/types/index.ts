@@ -1,3 +1,4 @@
+import type { MoneyAmount } from '@/features/user-profile/types/index'
 import type { IndividualFrequencyAlert } from '@/features/individual-frequency/types/index'
 import type { KycDecisionFields } from '@/features/kyc/types/index'
 
@@ -22,6 +23,8 @@ export interface AdminUserListItem {
   totalTrips: number
   totalShipments: number
   createdAt: string
+  /** Soldes par devise (liste vide = aucun compte) ; absent sans PAYMENT_VIEW ou d'un back plus ancien. */
+  walletBalances?: MoneyAmount[] | null
   /** Compte testeur du mode recette (yadony-back#465) : absent d'un back plus ancien. */
   recetteTester?: boolean
 }

@@ -17,6 +17,8 @@ const props = defineProps<{
   // eslint-disable-next-line no-unused-vars
   linkFor?: (row: any) => string | null
   emptyLabel: string
+  /** Section récente : masquée, sans erreur, face à un back qui ne la connaît pas encore. */
+  optional?: boolean
 }>()
 
 const list = useUserSection<Record<string, unknown>>(props.userId, props.section, props.extra)
@@ -36,7 +38,7 @@ onMounted(list.load)
 </script>
 
 <template>
-  <section :data-test="`section-${section}${extra?.direction ? `-${extra.direction.toLowerCase()}` : ''}`" :aria-labelledby="titleId" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface p-4">
+  <section v-if="!(optional && list.unavailable.value)" :data-test="`section-${section}${extra?.direction ? `-${extra.direction.toLowerCase()}` : ''}`" :aria-labelledby="titleId" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface p-4">
     <header class="flex flex-wrap items-center justify-between gap-2">
       <h2 :id="titleId" class="text-base font-semibold">{{ title }}</h2>
       <slot name="action" />
