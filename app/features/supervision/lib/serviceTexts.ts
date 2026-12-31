@@ -65,8 +65,8 @@ export const NODE_TEXTS: Readonly<Record<NodeId, NodeText>> = {
     impact: 'Les codes par e-mail n’arrivent pas.', check: 'Le tableau de bord Resend : quota et domaine.',
   },
   SMS: {
-    name: 'Twilio (SMS)', role: 'Il envoie et vérifie les codes de connexion par SMS.',
-    impact: 'Les codes par SMS n’arrivent pas : on ne peut pas se connecter avec son numéro.', check: 'Le solde du compte Twilio, puis le jeton d’accès.',
+    name: 'Codes par téléphone (Twilio, WhatsApp)', role: 'Twilio envoie les codes de connexion par SMS, Meta les envoie par WhatsApp.',
+    impact: 'Les codes n’arrivent pas : on ne peut pas se connecter avec son numéro.', check: 'Le solde et le jeton Twilio, puis le compte WhatsApp chez Meta.',
   },
   CALLS: {
     name: 'Stream (appels)', role: 'Il fait passer les appels audio et vidéo.',

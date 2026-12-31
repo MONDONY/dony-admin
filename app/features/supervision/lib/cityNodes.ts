@@ -33,7 +33,7 @@ export const CITY_NODES: readonly CityNode[] = [
   { id: 'EMAIL', label: 'Resend', x: 34, z: 0, w: 7, d: 7, h: 5 },
   { id: 'STORAGE', label: 'Photos', x: 20, z: 16, w: 9, d: 7, h: 5.8 },
   { id: 'TOWER', label: 'Erreurs', x: 34, z: 16, w: 7, d: 7, h: 9 },
-  { id: 'SMS', label: 'Twilio', x: -2, z: -31, w: 8, d: 7, h: 6.6 },
+  { id: 'SMS', label: 'SMS, WhatsApp', x: -2, z: -31, w: 8, d: 7, h: 6.6 },
   { id: 'ASSISTANT', label: 'Assistant IA', x: 12, z: -31, w: 7, d: 7, h: 6.6 },
   { id: 'OTHER', label: 'Autres', x: 26, z: -31, w: 9, d: 7, h: 4.6 },
   { id: 'FLIGHTS', label: 'Travelpayouts', x: 48, z: -16, w: 7, d: 7, h: 7 },

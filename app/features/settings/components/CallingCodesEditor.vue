@@ -18,7 +18,26 @@ import {
  * la chaîne du back (`"225,221"`) : le formulaire parent la valide, la compare à la valeur en
  * place et l'envoie telle quelle, par le même chemin que les autres réglages.
  */
-const props = defineProps<{ modelValue: string; settingKey: string; disabled?: boolean }>()
+const props = withDefaults(defineProps<{
+  modelValue: string
+  settingKey: string
+  disabled?: boolean
+  /** Ce que veut dire la liste : pays privés de SMS, ou pays servis par WhatsApp. */
+  purpose?: 'sms-blocked' | 'whatsapp'
+}>(), { purpose: 'sms-blocked' })
+const TEXTS = {
+  'sms-blocked': {
+    list: 'Indicatifs bloqués',
+    empty: 'Aucun pays bloqué : les SMS partent vers tous les indicatifs.',
+    input: 'Indicatif à bloquer',
+  },
+  whatsapp: {
+    list: 'Indicatifs servis par WhatsApp',
+    empty: 'Aucun pays : WhatsApp est coupé.',
+    input: 'Indicatif à servir par WhatsApp',
+  },
+} as const
+const texts = computed(() => TEXTS[props.purpose])
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
 const codes = computed(() => parseCallingCodes(props.modelValue))
@@ -28,8 +47,9 @@ const candidate = computed(() => cleanCallingCode(input.value))
 const canAdd = computed(() => candidate.value !== '' && inputError.value === null)
 // Aperçu du pays reconnu, pour qu'une faute de frappe (« 252 » au lieu de « 225 ») se voie avant l'ajout.
 const preview = computed(() => (canAdd.value ? countryName(candidate.value) : null))
-const isAfricaDefault = computed(
-  () => normalizeCallingCodes(props.modelValue) === AFRICA_DEFAULT_CALLING_CODES,
+// La liste « Afrique » est celle des pays SANS SMS : la proposer pour WhatsApp ouvrirait 18 pays d'un clic.
+const canResetAfrica = computed(
+  () => props.purpose === 'sms-blocked' && normalizeCallingCodes(props.modelValue) !== AFRICA_DEFAULT_CALLING_CODES,
 )
 
 // Pendant un appel (`disabled`), les commandes sont désactivées dans le DOM : aucun geste n'arrive ici.
@@ -48,7 +68,7 @@ function resetAfrica() {
 
 <template>
   <div class="space-y-3" :data-test="`calling-codes-${settingKey}`">
-    <ul v-if="codes.length" class="flex flex-wrap gap-2" aria-label="Indicatifs bloqués">
+    <ul v-if="codes.length" class="flex flex-wrap gap-2" :aria-label="texts.list">
       <li
         v-for="code in codes" :key="code" :data-test="`calling-code-chip-${code}`"
         class="inline-flex items-center gap-1 rounded-full border border-border bg-bg py-1 pl-3 pr-1 text-sm"
@@ -65,14 +85,14 @@ function resetAfrica() {
       </li>
     </ul>
     <p v-else class="text-sm text-text-muted" data-test="calling-codes-empty">
-      Aucun pays bloqué : les SMS partent vers tous les indicatifs.
+      {{ texts.empty }}
     </p>
 
     <div class="flex flex-wrap items-center gap-2">
       <span class="text-sm text-text-muted" aria-hidden="true">+</span>
       <input
         v-model="input" data-test="calling-code-input" type="text" inputmode="numeric" autocomplete="off"
-        maxlength="6" placeholder="Indicatif, ex. 225" aria-label="Indicatif à bloquer" :disabled="disabled"
+        maxlength="6" placeholder="Indicatif, ex. 225" :aria-label="texts.input" :disabled="disabled"
         class="w-40 rounded-btn border border-border bg-bg p-2 text-sm tabular-nums disabled:opacity-40"
         @keydown.enter.prevent="add"
       >
@@ -83,7 +103,7 @@ function resetAfrica() {
       >Ajouter</button>
       <span v-if="preview" class="text-xs text-text-muted" data-test="calling-code-preview">{{ preview }}</span>
       <button
-        v-if="!isAfricaDefault" type="button" data-test="calling-code-reset-africa" :disabled="disabled"
+        v-if="canResetAfrica" type="button" data-test="calling-code-reset-africa" :disabled="disabled"
         class="ml-auto whitespace-nowrap text-xs font-medium text-primary hover:underline disabled:opacity-40"
         @click="resetAfrica"
       >Remettre la liste Afrique</button>

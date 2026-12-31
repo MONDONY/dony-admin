@@ -536,7 +536,7 @@ export function createCity(canvas: HTMLCanvasElement, options: CityOptions) {
   }
 
   {
-    // Twilio : une bulle de message sur son immeuble.
+    // Codes par téléphone : une bulle de message sur son immeuble.
     const g = at('SMS')
     box(g, 5.4, 2.2, 3.4, 'wall', 0, FLOOR, -0.4)
     box(g, 5.7, 0.3, 3.7, BLUE, 0, FLOOR + 2.2, -0.4)
