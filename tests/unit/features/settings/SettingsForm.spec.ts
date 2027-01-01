@@ -833,6 +833,116 @@ describe('SettingsForm', () => {
     })
   })
 
+  describe('codes de connexion par WhatsApp', () => {
+    const countries: PlatformSetting = {
+      key: 'whatsapp_otp_country_codes', value: '225', type: 'CALLING_CODES', updatedAt: null, updatedByEmail: null,
+    }
+    const perHour: PlatformSetting = {
+      key: 'whatsapp_otp_max_sends_per_hour_global', value: '100', type: 'INTEGER', updatedAt: null, updatedByEmail: null,
+    }
+    const perDay: PlatformSetting = {
+      key: 'whatsapp_otp_max_sends_per_day_global', value: '250', type: 'INTEGER', updatedAt: null, updatedByEmail: null,
+    }
+    const save = (key: string) => `[data-test="setting-save-${key}"]`
+    async function addCountry(w: ReturnType<typeof mountForm>, code: string) {
+      await w.find('[data-test="calling-code-input"]').setValue(code)
+      await w.find('[data-test="calling-code-add"]').trigger('click')
+    }
+
+    it('libellés et aides lisibles, jamais la clé brute, unité « codes »', () => {
+      const w = mountForm({ settings: [countries, perHour, perDay] })
+      expect(w.text()).toContain('Pays servis par WhatsApp (codes de connexion)')
+      expect(w.text()).toContain('Plafond de codes WhatsApp par heure (toute l’app)')
+      expect(w.text()).toContain('Plafond de codes WhatsApp par 24 h (toute l’app)')
+      expect(w.text()).not.toContain('whatsapp_otp_')
+      expect(w.find('[data-test="setting-help-whatsapp_otp_country_codes"]').text()).toContain('Jamais de SMS de secours')
+      expect(w.find('[data-test="setting-help-whatsapp_otp_max_sends_per_day_global"]').text()).toContain('250')
+      expect(w.find('[data-test="setting-unit-whatsapp_otp_max_sends_per_hour_global"]').text()).toBe('codes')
+    })
+
+    it('liste vide : dit que WhatsApp est coupé, sans parler de pays bloqué ni proposer la liste Afrique', () => {
+      const w = mountForm({ settings: [{ ...countries, value: '' }] })
+      expect(w.find('[data-test="calling-codes-empty"]').text()).toContain('WhatsApp est coupé')
+      expect(w.text()).not.toContain('bloqué :')
+      expect(w.find('[data-test="calling-code-reset-africa"]').exists()).toBe(false)
+      expect(w.find('[data-test="calling-code-input"]').attributes('aria-label')).toBe('Indicatif à servir par WhatsApp')
+    })
+
+    it('ajouter un pays : dit ce qui part et rappelle les conditions, puis envoie la liste', async () => {
+      const w = mountForm({ settings: [countries] })
+      await addCountry(w, '221')
+      await w.find(save('whatsapp_otp_country_codes')).trigger('click')
+
+      expect(w.text()).toContain('Envoyer les codes par WhatsApp vers ce pays')
+      expect(w.text()).toContain('+221 Sénégal')
+      expect(w.text()).not.toContain('Bloquer les SMS')
+      const alert = w.find('[data-test="confirm-alert"]').text()
+      expect(alert).toContain('clés Meta')
+      expect(alert).toContain('politique de confidentialité')
+      await w.find('[data-test="confirm"]').trigger('click')
+      expect(w.emitted('update')![0]).toEqual(['whatsapp_otp_country_codes', '225,221'])
+    })
+
+    it('retirer le dernier pays coupe WhatsApp : dit que les règles des SMS reprennent, sans avertissement rouge', async () => {
+      const w = mountForm({ settings: [countries] })
+      await w.find('[data-test="calling-code-remove-225"]').trigger('click')
+      await w.find(save('whatsapp_otp_country_codes')).trigger('click')
+
+      expect(w.text()).toContain('Couper WhatsApp vers ce pays')
+      expect(w.text()).toContain('+225 Côte d’Ivoire')
+      expect(w.text()).toContain('« Pays sans SMS »')
+      expect(w.text()).not.toContain('Les SMS repartiront')
+      expect(w.find('[data-test="confirm-alert"]').exists()).toBe(false)
+      expect(w.find('[data-test="confirm"]').text()).toBe('Couper')
+      await w.find('[data-test="confirm"]').trigger('click')
+      expect(w.emitted('update')![0]).toEqual(['whatsapp_otp_country_codes', ''])
+    })
+
+    it('retirer et ajouter à la fois : dit les deux changements', async () => {
+      const w = mountForm({ settings: [countries] })
+      await w.find('[data-test="calling-code-remove-225"]').trigger('click')
+      await addCountry(w, '221')
+      await addCountry(w, '223')
+      await w.find(save('whatsapp_otp_country_codes')).trigger('click')
+      expect(w.text()).toContain('Modifier les pays servis par WhatsApp')
+      expect(w.text()).toContain('+221 Sénégal, +223 Mali')
+      expect(w.text()).toContain('+225 Côte d’Ivoire')
+      expect(w.find('[data-test="confirm-alert"]').exists()).toBe(true)
+    })
+
+    it('plafonds : bornes du serveur, 1 à 1000 par heure et 1 à 10000 par 24 h', async () => {
+      const w = mountForm({ settings: [perHour, perDay] })
+      for (const [key, max] of [[perHour.key, 1000], [perDay.key, 10000]] as const) {
+        const button = w.find(save(key)).element as HTMLButtonElement
+        await w.find(`[data-test="setting-value-${key}"]`).setValue(String(max + 1))
+        expect(button.disabled).toBe(true)
+        await w.find(`[data-test="setting-value-${key}"]`).setValue(String(max))
+        expect(button.disabled).toBe(false)
+      }
+      await w.find(save(perDay.key)).trigger('click')
+      await w.find('[data-test="confirm"]').trigger('click')
+      expect(w.emitted('update')![0]).toEqual([perDay.key, '10000'])
+    })
+
+    it('couper les SMS prévient que WhatsApp s’arrête aussi', async () => {
+      const w = mountForm({ settings: [sms, countries] })
+      await w.find('[data-test="setting-value-sms_enabled"]').setValue('false')
+      await w.find(save('sms_enabled')).trigger('click')
+      expect(w.text()).toContain('par SMS comme par WhatsApp')
+    })
+
+    it('nouveaux numéros par pays (SMS et WhatsApp) : libellé lisible et bornes', async () => {
+      const burst: PlatformSetting = {
+        key: 'sms_otp_max_new_numbers_per_country_per_hour', value: '5', type: 'INTEGER', updatedAt: null, updatedByEmail: null,
+      }
+      const w = mountForm({ settings: [burst] })
+      expect(w.text()).toContain('Nouveaux numéros par pays et par heure')
+      expect(w.text()).not.toContain('sms_otp_max_new')
+      await w.find(`[data-test="setting-value-${burst.key}"]`).setValue('501')
+      expect((w.find(save(burst.key)).element as HTMLButtonElement).disabled).toBe(true)
+    })
+  })
+
   describe('pays sans SMS (sms_blocked_country_codes, type CALLING_CODES)', () => {
     // Indicatifs bloqués : les SMS vers ces pays étaient facturés sans arriver (faux « Delivered », 08/11/2026).
     const blocked: PlatformSetting = {

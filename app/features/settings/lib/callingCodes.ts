@@ -100,7 +100,7 @@ export function cleanCallingCode(raw: string): string {
 
 /**
  * Chaîne du back → liste d'indicatifs, dans l'ordre, sans doublon ni élément vide. Une valeur
- * absente ou vide donne une liste vide (aucun pays bloqué). Un élément invalide est conservé
+ * absente ou vide donne une liste vide. Un élément invalide est conservé
  * tel quel pour que `callingCodesError` le signale au lieu de le faire disparaître en silence.
  */
 export function parseCallingCodes(value: string | null | undefined): string[] {

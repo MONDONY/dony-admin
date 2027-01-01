@@ -43,7 +43,14 @@ const SETTING_META: Record<string, { label: string; unit: string }> = {
   },
   sms_otp_max_sends_per_hour_global: { label: 'Plafond de SMS de code par heure (toute l’app)', unit: 'SMS' },
   sms_otp_max_sends_per_day_global: { label: 'Plafond de SMS de code par 24 h (toute l’app)', unit: 'SMS' },
+  sms_otp_max_new_numbers_per_country_per_hour: {
+    label: 'Nouveaux numéros par pays et par heure (codes SMS et WhatsApp)',
+    unit: 'numéros',
+  },
   sms_blocked_country_codes: { label: 'Pays sans SMS (indicatifs bloqués)', unit: '' },
+  whatsapp_otp_country_codes: { label: 'Pays servis par WhatsApp (codes de connexion)', unit: '' },
+  whatsapp_otp_max_sends_per_hour_global: { label: 'Plafond de codes WhatsApp par heure (toute l’app)', unit: 'codes' },
+  whatsapp_otp_max_sends_per_day_global: { label: 'Plafond de codes WhatsApp par 24 h (toute l’app)', unit: 'codes' },
   pro_enabled: { label: 'Offre PRO ouverte (visible dans l’application)', unit: '' },
   critical_sms_fallback_enabled: {
     label: 'SMS de repli (notifications critiques sans accusé de réception, facturé par envoi)',
@@ -84,6 +91,7 @@ function metaFor(key: string) {
  * les autres réglages SMS quel que soit l'endroit où le back l'a déclaré.
  */
 const SMS_GROUPED_KEY = 'sms_blocked_country_codes'
+const WHATSAPP_COUNTRIES_KEY = 'whatsapp_otp_country_codes'
 const orderedSettings = computed(() => {
   const list = props.settings
   const idx = list.findIndex((s) => s.key === SMS_GROUPED_KEY)
@@ -182,6 +190,19 @@ const SETTING_HELP: Record<string, string> = {
     'Aucun SMS (codes de connexion et notifications) ne part vers ces indicatifs : l’application '
     + 'invite les utilisateurs concernés à se connecter par email, Google ou Apple. Liste vide : aucun '
     + 'pays bloqué. Ces SMS sont facturés mais n’arrivaient pas (faux accusés « Delivered » de Twilio, 08/11/2026).',
+  sms_otp_max_new_numbers_per_country_per_hour:
+    'Au-delà (ou de quatre fois ce nombre en 24 h), seuls les numéros déjà inscrits de ce pays reçoivent un code et '
+    + 'une alerte apparaît. Seuls comptent les numéros qui n’ont validé aucun code. Les autres pays ne sont pas touchés.',
+  whatsapp_otp_country_codes:
+    'Le code de connexion part par WhatsApp vers ces indicatifs, même s’ils figurent dans « Pays sans SMS ». '
+    + 'Jamais de SMS de secours : sans WhatsApp, l’utilisateur passe par email, Google ou Apple. Liste vide : '
+    + 'WhatsApp est coupé. Les notifications ne sont pas concernées.',
+  whatsapp_otp_max_sends_per_hour_global:
+    'Au-delà, plus aucun code WhatsApp ne part pendant l’heure glissante. Les codes SMS ont leur propre plafond et '
+    + 'continuent.',
+  whatsapp_otp_max_sends_per_day_global:
+    'Même plafond sur 24 h glissantes. Meta limite à 250 destinataires par 24 h tant que l’entreprise n’est pas '
+    + 'vérifiée : inutile de dépasser 250 avant.',
   admin_help_assistant_enabled:
     'Activé : chaque page de cette console a une bulle « Assistant » qui répond aux questions à partir du centre '
     + 'd’aide, avec les fournisseurs de la page Assistant IA. Désactivé : la bulle répond que l’assistant est '
@@ -210,6 +231,9 @@ const INT_BOUNDS: Record<string, [number, number]> = {
   sms_otp_max_numbers_per_account: [2, 20],
   sms_otp_max_sends_per_hour_global: [1, 1000],
   sms_otp_max_sends_per_day_global: [1, 10000],
+  sms_otp_max_new_numbers_per_country_per_hour: [1, 500],
+  whatsapp_otp_max_sends_per_hour_global: [1, 1000],
+  whatsapp_otp_max_sends_per_day_global: [1, 10000],
   remote_config_fetch_minutes: [5, 1440],
   individual_trips_alert_threshold: [1, 100],
   admin_help_daily_quota: [1, 1000],
@@ -325,6 +349,38 @@ function callingCodesPending(key: string, wire: string): PendingChange {
   }
 }
 
+/**
+ * Confirmation des pays servis par WhatsApp : le sens est l'inverse de « Pays sans SMS ». AJOUTER un
+ * pays fait partir de vrais messages (avertissement) ; en retirer un est le geste d'arrêt, sans friction.
+ */
+function whatsappCountriesPending(key: string, wire: string): PendingChange {
+  const { removed, added } = diffCallingCodes(currentValue(key), wire)
+  const parts: string[] = []
+  if (added.length) {
+    parts.push(`Les codes de connexion partiront par WhatsApp vers : ${listLabels(added)}. Aucun SMS de secours.`)
+  }
+  if (removed.length) {
+    parts.push(`Plus aucun code WhatsApp ne partira vers : ${listLabels(removed)}. Les règles des SMS reprennent : `
+      + 'un pays de la liste « Pays sans SMS » ne recevra plus de code du tout.')
+  }
+  const target = (codes: readonly string[]) => (codes.length > 1 ? `${codes.length} pays` : 'ce pays')
+  let title = 'Modifier les pays servis par WhatsApp'
+  if (!removed.length) title = `Envoyer les codes par WhatsApp vers ${target(added)}`
+  else if (!added.length) title = `Couper WhatsApp vers ${target(removed)}`
+  return {
+    key,
+    value: wire,
+    doubleConfirm: false,
+    title,
+    message: parts.join(' '),
+    alert: added.length
+      ? 'À n’ouvrir qu’une fois les clés Meta posées sur le serveur, le message approuvé par Meta et la politique '
+        + 'de confidentialité à jour.'
+      : undefined,
+    confirmLabel: added.length ? 'Enregistrer' : 'Couper',
+  }
+}
+
 function requestSave(key: string) {
   const raw = String(drafts[key])
   if (errorFor(key, raw)) return
@@ -335,7 +391,9 @@ function requestSave(key: string) {
   if (typeOf(key) === 'CALLING_CODES') {
     const normalized = normalizeCallingCodes(wire)
     if (normalized === normalizeCallingCodes(currentValue(key))) return
-    pending.value = callingCodesPending(key, normalized)
+    pending.value = key === WHATSAPP_COUNTRIES_KEY
+      ? whatsappCountriesPending(key, normalized)
+      : callingCodesPending(key, normalized)
     return
   }
 
@@ -365,7 +423,7 @@ function requestSave(key: string) {
       doubleConfirm: turningOff,
       title: turningOff ? 'Désactiver les SMS' : 'Activer les SMS',
       message: turningOff
-        ? 'Désactiver les SMS coupe l’envoi des codes de connexion (OTP) : plus personne, y compris '
+        ? 'Désactiver les SMS coupe l’envoi des codes de connexion (OTP), par SMS comme par WhatsApp : plus personne, y compris '
           + 'les administrateurs, ne pourra se connecter tant que ce réglage restera désactivé.'
         : 'Les SMS seront réactivés — les codes de connexion (OTP) pourront de nouveau être envoyés.',
       confirmLabel: turningOff ? 'Désactiver' : 'Activer',
@@ -602,6 +660,7 @@ function cancelPending() {
       <div v-else-if="s.type === 'CALLING_CODES'" class="flex flex-wrap items-start gap-3">
         <CallingCodesEditor
           :model-value="drafts[s.key] ?? ''" :setting-key="s.key" :disabled="busy" class="min-w-0 flex-1"
+          :purpose="s.key === WHATSAPP_COUNTRIES_KEY ? 'whatsapp' : 'sms-blocked'"
           @update:model-value="drafts[s.key] = $event"
         />
         <button
