@@ -15,7 +15,7 @@ const svc = vi.hoisted(() => ({
 vi.mock('@/features/dac7/services/dac7Service', () => ({ dac7Service: svc }))
 vi.mock('@/lib/downloadBlob', () => ({ downloadBlob: vi.fn() }))
 
-import { defaultYear, currentUtcYear } from '@/features/dac7/types/index'
+import { defaultYear, currentUtcYear, yearOptions } from '@/features/dac7/types/index'
 
 const YEAR = defaultYear()
 const OVERVIEW = {
@@ -95,8 +95,8 @@ describe('/dac7', () => {
     pending[0]({ ...OVERVIEW, declarableSellers: 11 })
     await flushPromises()
     expect(w.get('[data-test="dac7-card-declarableSellers"]').text()).toContain('11')
-    const y1 = currentUtcYear() - 1
-    const y2 = currentUtcYear() - 2
+    // Deux années autres que celle affichée : en janvier, l'année par défaut est déjà l'année écoulée.
+    const [y1, y2] = yearOptions(currentUtcYear()).filter(y => y !== defaultYear())
     await w.get('[data-test="dac7-year"]').setValue(String(y1))
     await flushPromises()
     // L'ancienne année disparaît tout de suite : chargement visible, pas de chiffres périmés.
