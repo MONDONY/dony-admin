@@ -54,6 +54,10 @@ const SETTING_META: Record<string, { label: string; unit: string }> = {
   tracking_photos_max_per_bid: { label: 'Photos de suivi par colis (sur 24 h)', unit: 'photos' },
   photo_purge_enabled: { label: 'Suppression des photos activée (sinon à blanc)', unit: '' },
   flights_enabled: { label: 'Billets d’avion (onglet Billets visible dans l’application)', unit: '' },
+  nearby_package_match_enabled: {
+    label: 'Colis d’une ville voisine, même pays (notification et offre)',
+    unit: '',
+  },
   chat_phone_sharing_enabled: { label: 'Partage de numéro de téléphone dans le chat', unit: '' },
   dac7_enabled: { label: 'Collecte DAC7 ouverte (numéro fiscal des voyageurs de l’Union européenne)', unit: '' },
   dac7_reminders_enabled: {
@@ -499,6 +503,26 @@ function requestSave(key: string) {
           + 'Les routes des billets répondront « indisponible » et les alertes prix ne seront plus '
           + 'vérifiées ; rien n’est supprimé, elles reprendront si vous réactivez. '
           + 'Effet au prochain démarrage de l’application chez chaque utilisateur.',
+      confirmLabel: opening ? 'Activer' : 'Désactiver',
+    }
+    return
+  }
+
+  if (key === 'nearby_package_match_enabled') {
+    // Une application plus ancienne cache le trajet du voyageur prévenu : l'ordre compte, il est rappelé ici.
+    const opening = raw === 'true'
+    pending.value = {
+      key,
+      value: wire,
+      doubleConfirm: false,
+      title: opening ? 'Activer les colis d’une ville voisine' : 'Désactiver les colis d’une ville voisine',
+      message: opening
+        ? 'Un voyageur sera prévenu d’une demande dont une seule ville est celle de son trajet, si l’autre est '
+          + 'dans le même pays (Paris vers Thiès pour un trajet Paris vers Dakar), et pourra proposer ce trajet. '
+          + 'À activer une fois publiée la version de l’application qui le permet, et installée par la plupart des '
+          + 'utilisateurs : les versions plus anciennes n’avertissent pas l’expéditeur que la ville diffère.'
+        : 'Les voyageurs ne seront plus prévenus que des demandes aux deux villes identiques, et ne pourront '
+          + 'plus proposer un trajet proche. Les discussions déjà ouvertes continuent.',
       confirmLabel: opening ? 'Activer' : 'Désactiver',
     }
     return
