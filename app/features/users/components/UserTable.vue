@@ -18,6 +18,9 @@ const props = withDefaults(defineProps<{
 }>(), { selectable: false, selectedIds: () => new Set<string>(), error: null })
 const emit = defineEmits<{ select: [id: string]; toggle: [id: string]; 'toggle-page': [ids: string[]]; retry: [] }>()
 
+/** Colonne présente seulement si le serveur donne les soldes (droit PAYMENT_VIEW, back à jour). */
+const showBalance = computed(() => props.users.some((u) => u.walletBalances != null))
+
 const pageIds = computed(() => props.users.map((u) => u.id))
 const selectedOnPage = computed(() => pageIds.value.filter((id) => props.selectedIds.has(id)).length)
 const allOnPage = computed(() => pageIds.value.length > 0 && selectedOnPage.value === pageIds.value.length)
@@ -25,7 +28,7 @@ const someOnPage = computed(() => selectedOnPage.value > 0 && !allOnPage.value)
 </script>
 
 <template>
-  <div class="rounded-card border border-border bg-surface overflow-hidden">
+  <div class="rounded-card border border-border bg-surface overflow-x-auto">
     <table class="w-full">
       <thead class="bg-surface-elevated text-left text-xs uppercase text-text-muted">
         <tr>
@@ -41,6 +44,7 @@ const someOnPage = computed(() => selectedOnPage.value > 0 && !allOnPage.value)
             </label>
           </th>
           <th class="px-4 py-2 font-medium">Nom</th>
+          <th v-if="showBalance" data-test="head-balance" class="px-4 py-2 font-medium text-right">Solde</th>
           <th class="px-4 py-2 font-medium">Email</th>
           <th class="px-4 py-2 font-medium">Téléphone</th>
           <th class="px-4 py-2 font-medium">Ville</th>
@@ -51,7 +55,7 @@ const someOnPage = computed(() => selectedOnPage.value > 0 && !allOnPage.value)
       </thead>
       <tbody>
         <UserTableRow
-          v-for="u in users" :key="u.id" :user="u"
+          v-for="u in users" :key="u.id" :user="u" :show-balance="showBalance"
           :selectable="selectable" :selected="selectedIds.has(u.id)"
           @select="(id) => emit('select', id)" @toggle="(id) => emit('toggle', id)"
         />

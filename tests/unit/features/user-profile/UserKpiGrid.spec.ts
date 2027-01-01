@@ -50,3 +50,20 @@ describe('UserKpiGrid', () => {
     expect(w.find('[data-test="kpi-rating"]').exists()).toBe(false)
   })
 })
+
+describe('UserKpiGrid : solde du portefeuille', () => {
+  it('une ligne par devise non nulle, jamais de somme', () => {
+    const w = mount(UserKpiGrid, { props: { kpis: { ...NULLS, walletBalances: [
+      { currency: 'CAD', amountCents: 0 }, { currency: 'EUR', amountCents: 10000 }, { currency: 'XOF', amountCents: 6860300 },
+    ] } } })
+    const lines = w.findAll('[data-test="kpi-balance-line"]').map(l => l.text().replace(/\s/g, ' '))
+    expect(lines).toEqual(['100,00 EUR', '68 603,00 XOF'])
+  })
+  it('tout à zéro : un seul zéro ; aucun compte : dit en toutes lettres ; absent : aucune carte', () => {
+    const zero = mount(UserKpiGrid, { props: { kpis: { ...NULLS, walletBalances: [{ currency: 'EUR', amountCents: 0 }, { currency: 'XOF', amountCents: 0 }] } } })
+    expect(zero.findAll('[data-test="kpi-balance-line"]').map(l => l.text())).toEqual(['0,00 EUR'])
+    const none = mount(UserKpiGrid, { props: { kpis: { ...NULLS, walletBalances: [] } } })
+    expect(none.get('[data-test="kpi-balance"]').text()).toContain('Aucun compte')
+    expect(mount(UserKpiGrid, { props: { kpis: NULLS } }).find('[data-test="kpi-balance"]').exists()).toBe(false)
+  })
+})

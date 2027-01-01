@@ -342,3 +342,32 @@ test('SUPPORT ne voit ni Gestion ni les gestes de modération mais peut écrire 
     await expect(page.locator(`[data-test="menu-${id}"]`)).toHaveCount(0)
   }
 })
+
+test.describe('argent : soldes visibles et règlements en espèces', () => {
+  const BALANCES = [{ currency: 'EUR', amountCents: 10000 }, { currency: 'XOF', amountCents: 6860300 }]
+  const CASH = {
+    id: '7b1c2d3e-1111-4222-8333-444455556666', trackingNumber: 'DON-9CQEZUKW', corridor: 'Abidjan → Paris', role: 'TRAVELER', status: 'COMPLETED',
+    createdAt: '2026-10-11T10:51:00Z', amount: { currency: 'XOF', amountCents: 2800000 }, commissionCents: 139700, commissionStatus: 'CHARGED', chargedVia: 'WALLET',
+  }
+
+  test('solde dans la liste et en tête de fiche ; colis en espèces dans l’onglet Argent sans aucun paiement', async ({ page }) => {
+    await seed(page, ADMIN)
+    await mockBackend(page)
+    await page.route(/\/api\/v1\/admin\/users(\?.*)?$/, r => r.fulfill({ json: page1([{ ...ROW, walletBalances: BALANCES }]) }))
+    await page.route('**/overview', r => r.fulfill({ json: { ...OVERVIEW, kpis: { ...OVERVIEW.kpis, walletBalances: BALANCES } } }))
+    await page.route('**/payments?**', r => r.fulfill({ json: page1([]) }))
+    await page.route('**/cash-settlements?**', r => r.fulfill({ json: page1([CASH]) }))
+
+    await page.goto('/users')
+    await expect(page.locator('[data-test="cell-balance"]')).toHaveText(/100,00 EUR.*68.603,00 XOF/)
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/liste.png` })
+
+    await page.goto(`/users/${ID}?tab=money`)
+    await expect(page.locator('[data-test="kpi-balance"]')).toContainText('100,00 EUR')
+    await expect(page.locator('[data-test="section-payments"]')).toContainText('Aucun paiement pour ce compte')
+    const row = page.locator('[data-test="section-cash-settlements"] [data-test="section-row"]')
+    await expect(row).toContainText('DON-9CQEZUKW')
+    await expect(row).toContainText('Prélevée (portefeuille)')
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/fiche.png`, fullPage: true })
+  })
+})

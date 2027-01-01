@@ -63,3 +63,34 @@ describe('UserMoneyTab : liens vers Transactions', () => {
     expect(w2.find('[data-test="user-payments-all-link"]').exists()).toBe(false)
   })
 })
+
+describe('UserMoneyTab : règlements en espèces', () => {
+  const empty = { content: [], totalPages: 0, number: 0, totalElements: 0 }
+  const cash = { id: 'b9', trackingNumber: 'DON-9CQEZUKW', corridor: 'Abidjan → Paris', role: 'TRAVELER', status: 'COMPLETED', createdAt: '2026-10-11T10:51:00Z', amount: { currency: 'XOF', amountCents: 2800000 }, commissionCents: 139700, commissionStatus: 'CHARGED', chargedVia: 'WALLET' }
+  const bySection = (answer: () => Promise<unknown>) => sectionMock.mockImplementation((_u: string, s: string) => (s === 'cash-settlements' ? answer() : Promise.resolve(empty)))
+  beforeEach(() => { sectionMock.mockReset(); seedAuth('ADMIN') })
+
+  it('colis en espèces visible même sans aucun paiement, relié au colis', async () => {
+    bySection(() => Promise.resolve({ content: [cash], totalPages: 1, number: 0, totalElements: 1 }))
+    const w = mount(UserMoneyTab, { props: { userId: 'u1' }, global: { stubs } })
+    await flushPromises()
+    expect(w.get('[data-test="section-payments"]').text()).toContain('Aucun paiement pour ce compte')
+    const row = w.get('[data-test="section-cash-settlements"] [data-test="section-row"]')
+    const text = row.text().replace(/\s/g, ' ')
+    for (const t of ['DON-9CQEZUKW', 'Abidjan → Paris', 'Voyageur', '28 000,00 XOF', '1 397,00 XOF', 'Prélevée (portefeuille)']) expect(text).toContain(t)
+    expect(row.get('a').attributes('href')).toContain('b9')
+  })
+
+  it('ancien back (404 sans code) : section masquée ; vraie erreur : affichée', async () => {
+    bySection(() => Promise.reject({ statusCode: 404, data: {} }))
+    const old = mount(UserMoneyTab, { props: { userId: 'u1' }, global: { stubs } })
+    await flushPromises()
+    expect(old.find('[data-test="section-cash-settlements"]').exists()).toBe(false)
+    expect(old.find('[data-test="section-payments"]').exists()).toBe(true)
+
+    bySection(() => Promise.reject({ statusCode: 500, data: {} }))
+    const broken = mount(UserMoneyTab, { props: { userId: 'u1' }, global: { stubs } })
+    await flushPromises()
+    expect(broken.get('[data-test="section-cash-settlements"]').text()).toContain('Impossible de charger cette section')
+  })
+})

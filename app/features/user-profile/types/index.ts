@@ -9,6 +9,8 @@ export interface UserOverviewKpis {
   activeTrips: number | null
   /** Montant brut retenu (commission comprise), une ligne par devise. */
   heldByCurrency: MoneyAmount[] | null
+  /** Soldes du portefeuille, un par compte ouvert (liste vide = aucun compte) ; absent d'un ancien back. */
+  walletBalances?: MoneyAmount[] | null
   openDisputes: number | null
   totalDisputes: number | null
   reportsReceived: number | null
@@ -46,7 +48,7 @@ export interface UserOverview {
 }
 
 export type UserSection =
-  'parcels' | 'trips' | 'requests' | 'payments' | 'disputes' | 'cancellations' | 'reports' | 'ratings' | 'audit'
+  'parcels' | 'trips' | 'requests' | 'payments' | 'cash-settlements' | 'disputes' | 'cancellations' | 'reports' | 'ratings' | 'audit'
 
 export interface SectionPage<T> {
   content: T[]
@@ -107,6 +109,25 @@ export interface UserPaymentRow {
   beneficiaryHeld: boolean
   /** PAYER | BENEFICIARY */
   role: string
+}
+
+/** Colis réglé de la main à la main : aucun paiement n'existe, `id` est celui du colis. */
+export interface UserCashSettlementRow {
+  id: string
+  trackingNumber?: string | null
+  corridor: string
+  /** SENDER | TRAVELER */
+  role: string
+  /** Statut du colis. */
+  status: string
+  createdAt: string
+  /** Net du voyageur ; absent si inconnu. */
+  amount?: MoneyAmount | null
+  /** Commission réellement prélevée, dans la devise du colis ; absente si inconnue (jamais 0). */
+  commissionCents?: number | null
+  commissionStatus?: string | null
+  /** WALLET | CARD */
+  chargedVia?: string | null
 }
 
 export interface UserDisputeRow {

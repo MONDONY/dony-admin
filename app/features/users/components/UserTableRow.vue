@@ -3,11 +3,14 @@ import { computed } from 'vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { userStatusMeta } from './userStatus'
 import { userIdentityLabel } from '@/features/users/userIdentity'
+import { formatAmount } from '@/features/finance/types/index'
+import { balancesToShow } from '@/features/wallet/lib/balances'
 import type { AdminUserListItem } from '@/features/users/types/index'
-const props = withDefaults(defineProps<{ user: AdminUserListItem; selectable?: boolean; selected?: boolean }>(),
-  { selectable: false, selected: false })
+const props = withDefaults(defineProps<{ user: AdminUserListItem; selectable?: boolean; selected?: boolean; showBalance?: boolean }>(),
+  { selectable: false, selected: false, showBalance: false })
 const emit = defineEmits<{ select: [id: string]; toggle: [id: string] }>()
 const fullName = (u: AdminUserListItem) => [u.firstName, u.lastName].filter(Boolean).join(' ') || '—'
+const balances = computed(() => balancesToShow(props.user.walletBalances))
 const identity = computed(() => userIdentityLabel(props.user))
 </script>
 
@@ -38,6 +41,10 @@ const identity = computed(() => userIdentityLabel(props.user))
           class="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning"
         >Testeur</span>
       </span>
+    </td>
+    <td v-if="showBalance" data-test="cell-balance" class="px-4 py-3 text-right text-sm tabular-nums whitespace-nowrap">
+      <span v-if="balances.length === 0" class="text-text-muted" title="Aucun compte ouvert">—</span>
+      <div v-for="b in balances" :key="b.currency" :class="b.amountCents === 0 ? 'text-text-muted' : 'font-medium'">{{ formatAmount(b.amountCents, b.currency) }}</div>
     </td>
     <td class="px-4 py-3 text-sm" data-test="cell-identity">
       <span
